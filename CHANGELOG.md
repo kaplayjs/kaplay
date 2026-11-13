@@ -145,6 +145,7 @@ So your change should look like:
 - Fixed `level` errors caused by movement functions like `TileComp.tileMove()`, eliminating the need to manually trigger spatial map creation beforehand (#1078) - @SobennaStory
 - Fixed `text()` component always getting serialized with fixed width (#1179) - @imaginarny
 - Fixed behavior when `AreaComp.cursor` used, cursor would only change on `AreaComp.onHover`, but wouldn't change back on `AreaComp.onHoverEnd` (#1216) - @amyspark-ng, @imaginarny
+- Fixed destroyed `level` tiles staying in the spatial map, so `getAt()` no longer returns them and pathfinding sees removed obstacles (#1199) - @bardrop
 
 ## [4000.0.0-alpha.27.1] - 2026-05-12
 
