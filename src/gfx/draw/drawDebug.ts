@@ -240,6 +240,27 @@ Batches: ${batches}`,
             popTransform();
         });
     }
+
+    // draw watches
+    const entries = _k.debug.watchEntries;
+    if (entries.length > 0) {
+        const text = entries
+            .map((entry) => {
+                if (entry.type === "text") {
+                    return `${entry.value}`;
+                }
+                if (entry.type === "object") {
+                    return `${entry.name}: ${entry.object[entry.key]}`;
+                }
+                return `${entry.name}: ${entry.value}`;
+            })
+            .join("\n");
+
+        drawInspectText(
+            vec2(_k.gfx.width - 8, 8),
+            text,
+        );
+    }
 }
 
 function prettyDebug(
