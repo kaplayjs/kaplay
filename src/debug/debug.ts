@@ -69,142 +69,12 @@ export interface Debug {
      */
     curRecording: Recording | null;
     /**
-     * Adds an object/property debugger panel to track its value.
-     * @param object The object to check the key from.
-     * @param key The key to check.
-     * @param name The name it will show up as.
-     * @param index The position it will show in the list.
-     *
-     * @example
-     * ```js
-     * const bean = add([
-     *      pos(wave(10, 50, time()), 0)
-     * ]);
-     *
-     * // Will show bean's position as "bean's position" in the first position.
-     * debug.watch(bean, "pos", "bean's position", 0);
-     * ```
-     * @group debug
-     * @since v4000.0
-     */
-    watch<T extends object>(
-        object: T,
-        key: keyof T,
-        name?: string,
-        index?: number,
-    ): void;
-    /**
-     * Removes an existing watch.
-     * @param object The object to remove the key from.
-     * @param key The key to remove.
-     *
-     * @example
-     * ```js
-     * const bean = add([
-     *      pos(wave(10, 50, time()), 0)
-     * ]);
-     *
-     * // Will show bean's position as "bean's position" in the first position.
-     * debug.watch(bean, "pos", "bean's position", 0);
-     *
-     * // Bean destroyed, no longer needed.
-     * bean.destroy();
-     * debug.removeWatch(bean, "pos");
-     * ```
-     * @group debug
-     * @since v4000.0
-     */
-    removeWatch<T extends object>(
-        object: T,
-        key: keyof T,
-    ): void;
-    /**
-     * Adds an property debugger panel to track its value. Must run onUpdate.
-     * @param name The name the value will show up as.
-     * @param key The value to show.
-     * @param index The position it will show in the list.
-     *
-     * @example
-     * ```js
-     * onUpdate(() => {
-     *      debug.quickWatch("enemies", get("enemy").length)
-     * })
-     * ```
-     * @group debug
-     * @since v4000.0
-     */
-    quickWatch(
-        name: string,
-        value: unknown,
-        index?: number,
-    ): void;
-    /**
-     * Removes an existing property watcher.
-     * @param name The name the value to remove.
-     *
-     * @example
-     * ```js
-     * onUpdate(() => {
-     *      const enemiesLength = get("enemy").length
-     *      if (enemiesLength > 0) debug.quickWatch("enemies", get("enemy").length)
-     *      else debug.removeQuickWatch("enemies")
-     * })
-     * ```
-     * @group debug
-     * @since v4000.0
-     */
-    removeQuickWatch(
-        name: string,
-    ): void;
-    /**
-     * Adds a simple text to the debugger watch panel.
-     * @param value The text to show.
-     * @param index The position it will show in the list.
-     *
-     * @example
-     * ```js
-     * const bean = add([
-     *      pos(wave(10, 50, time()), 0)
-     * ]);
-     *
-     * // Will show bean's position as "bean's position" in the first position.
-     * debug.watch(bean, "pos", "bean's position", 0);
-     * // Add header to sepparate from quickWatches
-     * debug.watchText("----------------", 1); // On index 1 so it shows after bean's position.
-     * onUpdate(() => {
-     *      const enemiesLength = get("enemy").length
-     *      // On index 2 so it shows after the header
-     *      if (enemiesLength > 0) debug.quickWatch("enemies", get("enemy").length, 2)
-     *      else debug.removeQuickWatch("enemies")
-     * })
-     * ```
-     *
-     * @group debug
-     * @since v4000.0
-     */
-    watchText(
-        value: string,
-        index?: number,
-    ): void;
-    /**
      * Gets the watch objects/properties/texts as a sorted Array.
+     *
+     * @group debug
+     * @since v4000.0
      */
     readonly watchEntries: WatchEntry[];
-    /**
-     * Adds a quick watcher for the mouse's position. Can get removed with {@link removeWatchMouse `removeWatchMouse()`}
-     * @param index The position it will show in the list.
-     *
-     * @group debug
-     * @since v4000.0
-     */
-    watchMouse(index?: number): void;
-    /**
-     * Remove's a {@link watchMouse `watchMouse()`}.
-     *
-     * @group debug
-     * @since v4000.0
-     */
-    removeWatchMouse(): void;
     /**
      * Current frames per second, that the game is running using
      * (may be limited by the `maxFPS` or `maxTimeStep` options)
@@ -309,6 +179,156 @@ export interface Debug {
      * @subgroup Buttons API, Debug
      */
     setButton(btn: keyof typeof DEBUG_SYMBOLS, binding: ButtonBinding): void;
+    /**
+     * Adds an object/property debugger panel to track its value.
+     * @param object The object to check the key from.
+     * @param key The key to check.
+     * @param name The name it will show up as.
+     * @param index The position it will show in the list.
+     *
+     * @example
+     * ```js
+     * const bean = add([
+     *      pos(wave(10, 50, time()), 0)
+     * ]);
+     *
+     * // Will show bean's position as "bean's position" in the first position.
+     * debug.watch(bean, "pos", "bean's position", 0);
+     * ```
+     * @group debug
+     * @since v4000.0
+     */
+    watch<T extends object>(
+        object: T,
+        key: keyof T,
+        name?: string,
+        index?: number,
+    ): void;
+    /**
+     * Removes an existing watch.
+     * @param object The object to remove the key from.
+     * @param key The key to remove.
+     *
+     * @example
+     * ```js
+     * const bean = add([
+     *      pos(wave(10, 50, time()), 0)
+     * ]);
+     *
+     * // Will show bean's position as "bean's position" in the first position.
+     * debug.watch(bean, "pos", "bean's position", 0);
+     *
+     * // Bean destroyed, no longer needed.
+     * bean.destroy();
+     * debug.removeWatch(bean, "pos");
+     * ```
+     * @group debug
+     * @since v4000.0
+     */
+    removeWatch<T extends object>(
+        object: T,
+        key: keyof T,
+    ): void;
+    /**
+     * Adds an property debugger panel to track its value. Must run onUpdate.
+     * @param name The name the value will show up as.
+     * @param key The value to show.
+     * @param index The position it will show in the list.
+     *
+     * @example
+     * ```js
+     * onUpdate(() => {
+     *      debug.quickWatch("enemies", get("enemy").length)
+     * })
+     * ```
+     * @group debug
+     * @since v4000.0
+     */
+    quickWatch(
+        name: string,
+        value: unknown,
+        index?: number,
+    ): void;
+    /**
+     * Removes an existing property watcher.
+     * @param name The name the value to remove.
+     *
+     * @example
+     * ```js
+     * onUpdate(() => {
+     *      const enemiesLength = get("enemy").length
+     *      if (enemiesLength > 0) debug.quickWatch("enemies", get("enemy").length)
+     *      else debug.removeQuickWatch("enemies")
+     * })
+     * ```
+     * @group debug
+     * @since v4000.0
+     */
+    removeQuickWatch(
+        name: string,
+    ): void;
+    /**
+     * Adds a simple text to the debugger watch panel.
+     *
+     * @param name The unique name of this text.
+     * @param value The text to show.
+     * @param index The position it will show in the list.
+     *
+     * @example
+     * ```js
+     * const bean = add([
+     *      pos(wave(10, 50, time()), 0)
+     * ]);
+     *
+     * // Will show bean's position as "bean's position" in the first position.
+     * debug.watch(bean, "pos", "bean's position", 0);
+     * // Add header to sepparate from quickWatches
+     * debug.watchText("divider", "----------------", 1); // On index 1 so it shows after bean's position.
+     * onUpdate(() => {
+     *      const enemiesLength = get("enemy").length
+     *      // On index 2 so it shows after the header
+     *      if (enemiesLength > 0) debug.quickWatch("enemies", get("enemy").length, 2)
+     *      else debug.removeQuickWatch("enemies")
+     * })
+     * ```
+     *
+     * @group debug
+     * @since v4000.0
+     */
+    watchText(
+        name: string,
+        value: string,
+        index?: number,
+    ): void;
+    /**
+     * Removes an existing watch text.
+     * @param name The name the text to remove.
+     *
+     * @example
+     * ```js
+     * debug.removeWatchText("divider");
+     * ```
+     * @group debug
+     * @since v4000.0
+     */
+    removeWatchText(
+        name: string,
+    ): void;
+    /**
+     * Adds a quick watcher for the mouse's position. Can get removed with {@link removeWatchMouse `removeWatchMouse()`}
+     * @param index The position it will show in the list.
+     *
+     * @group debug
+     * @since v4000.0
+     */
+    watchMouse(index?: number): void;
+    /**
+     * Remove's a {@link watchMouse `watchMouse()`}.
+     *
+     * @group debug
+     * @since v4000.0
+     */
+    removeWatchMouse(): void;
 }
 
 export const createDebug = (
@@ -493,14 +513,32 @@ export const createDebug = (
             watchEntries.delete(Symbol.for(`watch:${name}`));
         },
 
-        watchText(value: string, index?: number): void {
-            if (index !== undefined) bumpIndicesFrom(index);
-            const id = Symbol();
-            watchEntries.set(id, {
-                type: "text",
-                value,
-                index: index ?? nextWatchIndex++,
-            });
+        watchText(name: string, value: string, index?: number): void {
+            // Symbol.for makes it so every time you pass this name it returns the same symbol
+            // this is why it doesn't need the object reference
+            const id = Symbol.for(`text:${name}`);
+            const existing = watchEntries.get(id);
+
+            if (existing && existing.type === "text") {
+                existing.value = value;
+                if (index !== undefined && existing.index !== index) {
+                    bumpIndicesFrom(index);
+                    existing.index = index;
+                }
+            }
+            else {
+                if (index !== undefined) bumpIndicesFrom(index);
+                watchEntries.set(id, {
+                    type: "text",
+                    value,
+                    index: index ?? nextWatchIndex++,
+                });
+            }
+        },
+
+        removeWatchText(name: string): void {
+            // lookup of O(1) so can get safely deleted everyframe
+            watchEntries.delete(Symbol.for(`text:${name}`));
         },
 
         watchMouse(index?: number): void {

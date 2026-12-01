@@ -19,12 +19,13 @@ bean.fadeOut(2).onEnd(() => {
 
 debug.watch(bean, "scale", "vector size");
 debug.watch(bean, "pos", "position");
-debug.watchText("------------------------------");
+debug.watchText("divider", "------------------------------");
 debug.watch(bean, "anchor");
 debug.watch(bean, "sprite");
 debug.watch(bean, "opacity");
 debug.watchMouse(0); // uses index so it gets added on top of everything
 // debug.removeWatchMouse();
+// debug.removeWatchText("divider");
 
 onUpdate(() => {
     if (mousePos().dist(center()) < 150) {
