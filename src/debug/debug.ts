@@ -220,12 +220,12 @@ export interface Debug {
      *
      * // Bean destroyed, no longer needed.
      * bean.destroy();
-     * debug.removeWatch(bean, "pos");
+     * debug.unwatch(bean, "pos");
      * ```
      * @group debug
      * @since v4000.0
      */
-    removeWatch<T extends object>(
+    unwatch<T extends object>(
         object: T,
         key: keyof T,
     ): void;
@@ -258,13 +258,13 @@ export interface Debug {
      * onUpdate(() => {
      *      const enemiesLength = get("enemy").length
      *      if (enemiesLength > 0) debug.quickWatch("enemies", get("enemy").length)
-     *      else debug.removeQuickWatch("enemies")
+     *      else debug.unwatchQuick("enemies")
      * })
      * ```
      * @group debug
      * @since v4000.0
      */
-    removeQuickWatch(
+    unwatchQuick(
         name: string,
     ): void;
     /**
@@ -288,7 +288,7 @@ export interface Debug {
      *      const enemiesLength = get("enemy").length
      *      // On index 2 so it shows after the header
      *      if (enemiesLength > 0) debug.quickWatch("enemies", get("enemy").length, 2)
-     *      else debug.removeQuickWatch("enemies")
+     *      else debug.unwatchQuick("enemies")
      * })
      * ```
      *
@@ -306,16 +306,16 @@ export interface Debug {
      *
      * @example
      * ```js
-     * debug.removeWatchText("divider");
+     * debug.unwatchText("divider");
      * ```
      * @group debug
      * @since v4000.0
      */
-    removeWatchText(
+    unwatchText(
         name: string,
     ): void;
     /**
-     * Adds a quick watcher for the mouse's position. Can get removed with {@link removeWatchMouse `removeWatchMouse()`}
+     * Adds a quick watcher for the mouse's position. Can get removed with {@link unwatchMouse `unwatchMouse()`}
      * @param index The position it will show in the list.
      *
      * @group debug
@@ -323,12 +323,12 @@ export interface Debug {
      */
     watchMouse(index?: number): void;
     /**
-     * Remove's a {@link watchMouse `watchMouse()`}.
+     * Removes a {@link watchMouse `watchMouse()`}.
      *
      * @group debug
      * @since v4000.0
      */
-    removeWatchMouse(): void;
+    unwatchMouse(): void;
 }
 
 export const createDebug = (
@@ -499,7 +499,7 @@ export const createDebug = (
             }
         },
 
-        removeWatch<T extends object>(object: T, key: keyof T): void {
+        unwatch<T extends object>(object: T, key: keyof T): void {
             const keyMap = objectSymbols.get(object);
             const id = keyMap?.get(key);
             if (!id) return;
@@ -508,7 +508,7 @@ export const createDebug = (
             watchEntries.delete(id);
         },
 
-        removeQuickWatch(name: string): void {
+        unwatchQuick(name: string): void {
             // lookup of O(1) so can get safely deleted everyframe
             watchEntries.delete(Symbol.for(`watch:${name}`));
         },
@@ -536,7 +536,7 @@ export const createDebug = (
             }
         },
 
-        removeWatchText(name: string): void {
+        unwatchText(name: string): void {
             // lookup of O(1) so can get safely deleted everyframe
             watchEntries.delete(Symbol.for(`text:${name}`));
         },
@@ -544,8 +544,8 @@ export const createDebug = (
         watchMouse(index?: number): void {
             this.watch(_k.app.state, "mousePos", "mousePos", index);
         },
-        removeWatchMouse() {
-            this.removeWatch(_k.app.state, "mousePos");
+        unwatchMouse() {
+            this.unwatch(_k.app.state, "mousePos");
         },
     } satisfies Debug;
 
