@@ -2,7 +2,7 @@
  * @file Default Cursor
  * @description Set default cursor style and change it on hover
  * @difficulty 0
- * @tags basics
+ * @tags basics, input
  * @minver 4000.0
  * @category basics
  */
@@ -28,7 +28,7 @@ loadHappy();
 
 const pointerTxt = add([
     anchor("center"),
-    pos(center().sub(0, 36)),
+    pos(center().sub(0, 64)),
     text("Pointer Hover", { align: "center" }),
     area({
         cursor: `url("/sprites/cursor_pointer.png") 8 4, pointer`,
@@ -36,8 +36,56 @@ const pointerTxt = add([
 ]);
 
 const crosshairTxt = add([
-    pos(center().add(0, 36)),
+    pos(center()),
     anchor("center"),
     text("Crosshair Hover", { align: "center" }),
     area({ cursor: "crosshair" }),
 ]);
+
+const draggable = add([
+    pos(center().add(0, 80)),
+    anchor("center"),
+    area({
+        cursor: `url("/sprites/grab.png") 10 4, grab`,
+        scale: vec2(1.2, 1.8),
+    }),
+    {
+        draw() {
+            drawRect({
+                anchor: this.anchor,
+                width: this.width,
+                height: this.height,
+                scale: this.area.scale,
+                color: getBackground().darken(10),
+                opacity: 0.85,
+            });
+        },
+    },
+    text("Drag me!", { align: "center" }),
+    dragAndDrop(),
+]);
+
+function dragAndDrop() {
+    return {
+        requires: ["area"],
+        dragController: null,
+        dragEndController: null,
+
+        add() {
+            this.onClick(() => {
+                if (!isMousePressed("left")) return;
+                const oz = this.z;
+                this.use(z(Infinity));
+
+                dragController = this.onMouseMove((_, d) => this.moveBy(d));
+                dragEndController = this.onMouseRelease(() => {
+                    if (oz) this.z = z;
+                    else this.unuse("z");
+
+                    dragController?.cancel();
+                    return cancel();
+                });
+            });
+        },
+    };
+}
