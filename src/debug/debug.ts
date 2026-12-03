@@ -3,7 +3,9 @@ import type { ButtonBinding } from "../app/inputBindings";
 import type { InternalAudioCtx } from "../audio/audio";
 import { DEBUG_SYMBOLS, LOG_MAX } from "../constants/general";
 import type { FrameRenderer } from "../core/frameRendering";
+import type { TextCompOpt } from "../ecs/components/draw/text";
 import type { Game } from "../game/game";
+import type { TextStyles } from "../gfx/draw/drawText";
 import type { AppGfxCtx } from "../gfx/gfxApp";
 import { _k } from "../shared";
 import type { KAPLAYOpt } from "../types";
@@ -36,9 +38,51 @@ export type DebugLog = {
  * @group Debug
  */
 export type WatchEntry<T extends object = any> =
-    | { type: "object"; object: T; key: keyof T; name: string; index: number }
-    | { type: "property"; value: unknown; name: string; index: number }
-    | { type: "text"; value: unknown; index: number };
+    | {
+        type: "object";
+        object: T;
+        key: keyof T;
+        name: string;
+        index: number;
+        stay: boolean;
+        styles: TextStyles;
+        format?: (v: unknown) => string;
+    }
+    | {
+        type: "property";
+        name: string;
+        value: unknown;
+        index: number;
+        stay: boolean;
+        styles: TextStyles;
+    }
+    | {
+        type: "text";
+        name: string;
+        value: string;
+        index: number;
+        stay: boolean;
+        styles: TextStyles;
+    };
+
+/**
+ * Options for the {@link Debug.watch `debug.watch()`} and other Watch functions.
+ *
+ * @group Debug
+ * @since v4000.0
+ */
+type WatchOpt = {
+    /** For {@link Debug.watch `debug.watch()`}. The description of the value. */
+    name?: string;
+    /** For {@link Debug.watch `debug.watch()`}. Custom function for what comes in the value column. */
+    format?: (v: unknown) => string;
+    /** The position (zero-based indexing) of the watch. Later ones will override ones defined before. */
+    index?: number;
+    /** Wheter the watch should stay when changing scenes. */
+    stay?: boolean;
+    /** Stylesheet for styled chunks, similar to {@link TextCompOpt.styles}. All watch styles are merged into one, so don't override and reuse styles between watch calls. */
+    styles?: TextStyles;
+};
 
 /**
  * An interface for debugging the game.
@@ -183,8 +227,7 @@ export interface Debug {
      * Adds an object/property debugger panel to track its value.
      * @param object The object to check the key from.
      * @param key The key to check.
-     * @param name The name it will show up as.
-     * @param index The position it will show in the list.
+     * @param opt Optional parameters for watch.
      *
      * @example
      * ```js
@@ -201,8 +244,7 @@ export interface Debug {
     watch<T extends object>(
         object: T,
         key: keyof T,
-        name?: string,
-        index?: number,
+        opt?: WatchOpt,
     ): void;
     /**
      * Removes an existing watch.
@@ -233,7 +275,7 @@ export interface Debug {
      * Adds an property debugger panel to track its value. Must run onUpdate.
      * @param name The name the value will show up as.
      * @param key The value to show.
-     * @param index The position it will show in the list.
+     * @param opt Optional parameters for the quick watch.
      *
      * @example
      * ```js
@@ -247,7 +289,7 @@ export interface Debug {
     quickWatch(
         name: string,
         value: unknown,
-        index?: number,
+        opt: Omit<WatchOpt, "name" | "format">,
     ): void;
     /**
      * Removes an existing property watcher.
@@ -272,7 +314,7 @@ export interface Debug {
      *
      * @param name The unique name of this text.
      * @param value The text to show.
-     * @param index The position it will show in the list.
+     * @param opt Optional parameters for text watch.
      *
      * @example
      * ```js
@@ -298,7 +340,7 @@ export interface Debug {
     watchText(
         name: string,
         value: string,
-        index?: number,
+        opt: Omit<WatchOpt, "name" | "format">,
     ): void;
     /**
      * Removes an existing watch text.
@@ -317,11 +359,12 @@ export interface Debug {
     /**
      * Adds a quick watcher for the mouse's position. Can get removed with {@link unwatchMouse `unwatchMouse()`}
      * @param index The position it will show in the list.
+     * @param stay Wheter it should stay between scene changes.
      *
      * @group debug
      * @since v4000.0
      */
-    watchMouse(index?: number): void;
+    watchMouse(index?: number, stay?: boolean): void;
     /**
      * Removes a {@link watchMouse `watchMouse()`}.
      *
@@ -433,9 +476,9 @@ export const createDebug = (
         watch<T extends object = any>(
             object: T,
             key: keyof T,
-            name = String(key),
-            index?: number,
+            opt: WatchOpt = { name: String(key) },
         ): void {
+            opt.name = opt.name ?? String(key);
             // looks up the info for that object, if no info creates a map
             let keyMap = objectSymbols.get(object);
             if (!keyMap) {
@@ -446,34 +489,37 @@ export const createDebug = (
             let id = keyMap.get(key);
             if (!id) {
                 // if no id for that key stores as symbol, making it unique
-                id = Symbol(name);
+                id = Symbol(opt.name);
                 keyMap.set(key, id);
             }
 
             const existing = watchEntries.get(id);
             if (existing && existing.type === "object") {
-                existing.name = name;
-                if (index !== undefined && existing.index !== index) {
-                    bumpIndicesFrom(index);
-                    existing.index = index;
+                existing.name = opt.name as string;
+                if (opt?.index !== undefined && existing.index !== opt?.index) {
+                    bumpIndicesFrom(opt.index);
+                    existing.index = opt.index;
                 }
             }
             else {
-                if (index !== undefined) bumpIndicesFrom(index);
+                if (opt?.index !== undefined) bumpIndicesFrom(opt.index);
                 watchEntries.set(id, {
                     type: "object",
                     object,
                     key,
-                    name,
-                    index: index ?? nextWatchIndex++,
+                    name: opt.name as string,
+                    styles: opt.styles ?? {},
+                    index: opt.index ?? nextWatchIndex++,
+                    stay: opt?.stay ?? false,
+                    format: opt?.format ?? undefined,
                 });
             }
         },
 
         quickWatch(
-            name: string,
-            value: unknown,
-            index?: number,
+            name,
+            value,
+            opt,
         ): void {
             // Symbol.for makes it so every time you pass this name it returns the same symbol
             // this is why it doesn't need the object reference
@@ -482,19 +528,21 @@ export const createDebug = (
 
             if (existing && existing.type === "property") {
                 existing.value = value;
-                if (index !== undefined && existing.index !== index) {
-                    bumpIndicesFrom(index);
-                    existing.index = index;
+                if (opt?.index !== undefined && existing.index !== opt.index) {
+                    bumpIndicesFrom(opt.index);
+                    existing.index = opt.index;
                 }
             }
             else {
                 // if index is undefined it bumps the indexes for the new one, only does it if undefined
-                if (index !== undefined) bumpIndicesFrom(index);
+                if (opt?.index !== undefined) bumpIndicesFrom(opt.index);
                 watchEntries.set(id, {
                     type: "property",
                     value,
                     name,
-                    index: index ?? nextWatchIndex++,
+                    index: opt?.index ?? nextWatchIndex++,
+                    stay: opt?.stay ?? false,
+                    styles: opt?.styles ?? {},
                 });
             }
         },
@@ -513,7 +561,11 @@ export const createDebug = (
             watchEntries.delete(Symbol.for(`watch:${name}`));
         },
 
-        watchText(name: string, value: string, index?: number): void {
+        watchText(
+            name: string,
+            value: string,
+            opt: WatchOpt,
+        ): void {
             // Symbol.for makes it so every time you pass this name it returns the same symbol
             // this is why it doesn't need the object reference
             const id = Symbol.for(`text:${name}`);
@@ -521,17 +573,21 @@ export const createDebug = (
 
             if (existing && existing.type === "text") {
                 existing.value = value;
-                if (index !== undefined && existing.index !== index) {
-                    bumpIndicesFrom(index);
-                    existing.index = index;
+                if (opt?.index !== undefined && existing.index !== opt?.index) {
+                    bumpIndicesFrom(opt.index);
+                    existing.index = opt.index;
                 }
             }
             else {
-                if (index !== undefined) bumpIndicesFrom(index);
+                if (opt?.index !== undefined) bumpIndicesFrom(opt.index);
+
                 watchEntries.set(id, {
                     type: "text",
+                    name,
                     value,
-                    index: index ?? nextWatchIndex++,
+                    index: opt?.index ?? nextWatchIndex++,
+                    stay: opt?.stay ?? false,
+                    styles: opt?.styles ?? {},
                 });
             }
         },
@@ -541,9 +597,14 @@ export const createDebug = (
             watchEntries.delete(Symbol.for(`text:${name}`));
         },
 
-        watchMouse(index?: number): void {
-            this.watch(_k.app.state, "mousePos", "mousePos", index);
+        watchMouse(index?: number, stay?: boolean): void {
+            this.watch(_k.app.state, "mousePos", {
+                name: "mousePos",
+                index,
+                stay,
+            });
         },
+
         unwatchMouse() {
             this.unwatch(_k.app.state, "mousePos");
         },

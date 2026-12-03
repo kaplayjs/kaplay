@@ -70,7 +70,7 @@ export type DrawTextOpt = RenderProps & {
      *
      * @since v2000.2
      */
-    styles?: Record<string, CharTransform | CharTransformFunc>;
+    styles?: TextStyles;
     /**
      * If true, any (whitespace) indent on the first line of the paragraph
      * will be copied to all of the lines for those parts that text-wrap.
@@ -188,6 +188,14 @@ export type TextAlign =
     | "center"
     | "left"
     | "right";
+
+/**
+ * Shortcut type for text styles.
+ *
+ * @group Rendering
+ * @subgroup Text
+ */
+export type TextStyles = Record<string, CharTransform | CharTransformFunc>;
 
 export function drawText(opt: DrawTextOpt) {
     drawFormattedText(formatText(opt));
