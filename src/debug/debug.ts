@@ -357,14 +357,16 @@ export interface Debug {
         name: string,
     ): void;
     /**
-     * Adds a quick watcher for the mouse's position. Can get removed with {@link unwatchMouse `unwatchMouse()`}
+     * Adds a quick watcher for the mouse's position. Can get removed with {@link unwatchMouse `unwatchMouse()`}.
+     *
+     * @param name The custom name it will show up as.
      * @param index The position it will show in the list.
      * @param stay Wheter it should stay between scene changes.
      *
      * @group debug
      * @since v4000.0
      */
-    watchMouse(index?: number, stay?: boolean): void;
+    watchMouse(name?: string, index?: number, stay?: boolean): void;
     /**
      * Removes a {@link watchMouse `watchMouse()`}.
      *
@@ -597,9 +599,9 @@ export const createDebug = (
             watchEntries.delete(Symbol.for(`text:${name}`));
         },
 
-        watchMouse(index?: number, stay?: boolean): void {
+        watchMouse(name?: string, index?: number, stay?: boolean): void {
             this.watch(_k.app.state, "mousePos", {
-                name: "mousePos",
+                name: name ?? "mousePos",
                 index,
                 stay,
             });
