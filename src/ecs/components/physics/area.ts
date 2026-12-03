@@ -67,7 +67,7 @@ export function _setTopMostOnlyActivate(value: boolean) {
 }
 
 export function _sortObjects(
-    objects: Array<GameObj<AreaComp | ZComp | any>>,
+    objects: Array<GameObj<AreaComp | ZComp>>,
 ) {
     return objects.sort((o1, o2) => {
         const l1 = (o1 as unknown as InternalGameObjRaw)._drawLayerIndex;
@@ -79,7 +79,7 @@ export function _sortObjects(
 }
 
 export function _getTopMostObject(
-    objects: Array<GameObj<AreaComp | ZComp | any>>,
+    objects: Array<GameObj<AreaComp | ZComp>>,
 ) {
     return _sortObjects(objects).at(-1);
 }
@@ -88,6 +88,7 @@ function clickHandler(button: MouseButton) {
     const screenPos = _k.app.mousePos();
     const worldPos = toWorld(screenPos);
     const objects: Array<GameObj<AreaComp | ZComp>> = new Array();
+
     // non-fixed objects
     _k.game.retrieve(
         new Rect(worldPos.sub(1, 1), 3, 3),
@@ -98,7 +99,6 @@ function clickHandler(button: MouseButton) {
             ) objects.push(obj as GameObj<AreaComp | ZComp>);
         },
     );
-
     // fixed objects
     _k.game.retrieve(new Rect(screenPos.sub(1, 1), 3, 3), obj => {
         if (
@@ -134,12 +134,13 @@ export function startClickHandler() {
     _k.app.onMousePress(clickHandler);
 }
 
+let hoveredObjects: Set<GameObj<AreaComp | ZComp>>;
 function hoverHandler() {
-    let oldObjects: Set<GameObj<AreaComp | any>> = new Set();
+    let oldObjects: Set<GameObj<AreaComp | ZComp>> = new Set();
 
     return (screenPos: Vec2) => {
         const worldPos = toWorld(screenPos);
-        const newObjects: Set<GameObj<AreaComp | any>> = new Set();
+        const newObjects: Array<GameObj<AreaComp | ZComp>> = new Array();
 
         // non-fixed objects
         _k.game.retrieve(new Rect(worldPos.sub(1, 1), 3, 3), obj => {
@@ -147,7 +148,7 @@ function hoverHandler() {
                 !(obj as unknown as GameObj<FixedComp>).fixed
                 && obj.worldArea().contains(worldPos)
             ) {
-                newObjects.add(obj);
+                newObjects.push(obj as GameObj<AreaComp | ZComp>);
             }
         });
         // fixed objects
@@ -156,23 +157,30 @@ function hoverHandler() {
                 (obj as unknown as GameObj<FixedComp>).fixed
                 && obj.worldArea().contains(screenPos)
             ) {
-                newObjects.add(obj);
+                newObjects.push(obj as GameObj<AreaComp | ZComp>);
             }
         });
 
-        newObjects.difference(oldObjects).forEach(obj => {
+        hoveredObjects = new Set(_sortObjects(newObjects));
+
+        hoveredObjects.difference(oldObjects).forEach(obj => {
             _k.game.gameObjEvents.trigger("hover", obj);
             obj.trigger("hover");
         });
-        oldObjects.difference(newObjects).forEach(obj => {
+
+        const oldObjectsArr = [...oldObjects.difference(hoveredObjects)];
+        for (let i = oldObjectsArr.length - 1; i >= 0; i--) {
+            const obj = oldObjectsArr[i];
             _k.game.gameObjEvents.trigger("hoverEnd", obj);
             obj.trigger("hoverEnd");
-        });
-        newObjects.intersection(oldObjects).forEach(obj => {
+        }
+
+        hoveredObjects.intersection(oldObjects).forEach(obj => {
             _k.game.gameObjEvents.trigger("hoverUpdate", obj);
             obj.trigger("hoverUpdate");
         });
-        return oldObjects = newObjects;
+
+        oldObjects = hoveredObjects;
     };
 }
 
@@ -188,7 +196,6 @@ function startHoverHandler() {
 }*/
 
 let systemInstalled = false;
-let hoveredObjects: Set<GameObj<AreaComp | any>>;
 export function startHoverSystem() {
     if (systemInstalled) return;
     systemInstalled = true;
@@ -198,11 +205,11 @@ export function startHoverSystem() {
 
     system("hover", () => {
         if (_k.game.fakeMouse) {
-            hoveredObjects = fakeMouseHover(_k.game.fakeMouse.screenPos);
+            fakeMouseHover(_k.game.fakeMouse.screenPos);
             return;
         }
 
-        hoveredObjects = mouseHover(_k.app.mousePos());
+        mouseHover(_k.app.mousePos());
     }, [
         SystemPhase.BeforeUpdate, // Because we need the transform to be up to date
     ]);
@@ -494,24 +501,16 @@ export function area(
     ) => {
         hoverEvents.push(
             obj.onHover(() => {
-                _k.game.root.nextFrame(() => {
-                    if (
-                        !obj.exists()
-                        || _getTopMostObject(
-                                [...hoveredObjects].filter(o => o.area.cursor),
-                            ) !== obj
-                    ) return;
-                    _k.app.setCursor(obj.area.cursor!);
-                });
+                if (
+                    [...hoveredObjects].filter(o => o.area.cursor).at(-1)
+                        === obj
+                ) _k.app.setCursor(obj.area.cursor!);
             }),
             obj.onHoverEnd(() => {
-                _k.game.root.nextFrame(() => {
-                    const topCursor = _getTopMostObject(
-                        [...hoveredObjects].filter(o => o.area.cursor),
-                    )?.area.cursor ?? _k.globalOpt.defaultCursor;
-                    if (topCursor === _k.app.getCursor()) return;
-                    _k.app.setCursor(topCursor);
-                });
+                _k.app.setCursor(
+                    [...hoveredObjects].filter(o => o.area.cursor).at(-1)
+                        ?.area.cursor ?? _k.globalOpt.defaultCursor,
+                );
             }),
         );
     };
@@ -671,7 +670,9 @@ export function area(
                         && (o !== _objRef || _cursor != null && value != null)
                     );
 
-                    if (_cursor == null) hovered.push(_objRef);
+                    if (_cursor == null) {
+                        hovered.push(_objRef as GameObj<AreaComp | ZComp>);
+                    }
                     _cursor = value;
 
                     const topCursor = _getTopMostObject(hovered)?.area.cursor;
