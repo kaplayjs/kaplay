@@ -14,10 +14,47 @@ kaplay({
     defaultCursor: `url("/sprites/cursor_default.png") 8 6, default`,
     font: "happy",
     background: "#301f36",
+    topMostOnlyActivate: true,
 });
 
 loadBean();
 loadHappy();
+
+// Get or set it later as well
+add([
+    pos(center().x, 40),
+    anchor("center"),
+    area({ scale: vec2(1.1, 2.1) }),
+    {
+        niceCursor: getDefaultCursor(),
+        add() {
+            this.onClick(() =>
+                setDefaultCursor(
+                    getDefaultCursor() === this.niceCursor
+                        ? "default"
+                        : this.niceCursor,
+                )
+            );
+        },
+    },
+    {
+        draw() {
+            drawRect({
+                anchor: this.anchor,
+                width: this.width,
+                height: this.height,
+                scale: this.area.scale,
+                color: getBackground().lighten(20),
+                opacity: 0.85,
+            });
+        },
+    },
+    text("Change Default Cursor", {
+        size: 18,
+        letterSpacing: -2,
+        align: "center",
+    }),
+]);
 
 // You don't have to register obj area hover events and set them manually
 
@@ -46,7 +83,7 @@ const draggable = add([
     pos(center().add(0, 80)),
     anchor("center"),
     area({
-        cursor: `url("/sprites/grab.png") 10 4, grab`,
+        cursor: `url("/sprites/grab.png") 8 8, grab`,
         scale: vec2(1.2, 1.8),
     }),
     {
@@ -61,7 +98,7 @@ const draggable = add([
             });
         },
     },
-    text("Drag me!", { align: "center" }),
+    text("Drag Me!", { align: "center" }),
     dragAndDrop(),
 ]);
 
@@ -70,22 +107,15 @@ function dragAndDrop() {
         requires: ["area"],
         dragController: null,
         dragEndController: null,
-
         add() {
             this.onClick(() => {
-                if (!isMousePressed("left")) return;
-                const oz = this.z;
-                this.use(z(Infinity));
-
+                readd(this);
                 dragController = this.onMouseMove((_, d) => this.moveBy(d));
                 dragEndController = this.onMouseRelease(() => {
-                    if (oz) this.z = z;
-                    else this.unuse("z");
-
                     dragController?.cancel();
                     return cancel();
                 });
-            });
+            }, "left");
         },
     };
 }
