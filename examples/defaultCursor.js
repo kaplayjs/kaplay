@@ -110,9 +110,11 @@ function dragAndDrop() {
         add() {
             this.onClick(() => {
                 readd(this);
-                dragController = this.onMouseMove((_, d) => this.moveBy(d));
-                dragEndController = this.onMouseRelease(() => {
-                    dragController?.cancel();
+                this.dragController = this.onMouseMove((_, d) => {
+                    this.moveBy(d);
+                });
+                this.dragEndController = this.onMouseRelease(() => {
+                    this.dragController?.cancel();
                     return cancel();
                 });
             }, "left");
