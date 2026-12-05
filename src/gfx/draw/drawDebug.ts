@@ -16,6 +16,7 @@ import { drawCircle } from "./drawCircle";
 import { drawFormattedText } from "./drawFormattedText";
 import { drawInspectText } from "./drawInspectText";
 import { drawRect } from "./drawRect";
+import type { TextStyles } from "./drawText";
 import { drawTriangle } from "./drawTriangle";
 import { drawUnscaled } from "./drawUnscaled";
 
@@ -79,8 +80,8 @@ Batches: ${batches}`,
         drawUnscaled(() => {
             // top right corner
             pushTransform();
-            multTranslate(width(), 0);
-            multTranslate(-8, 8);
+            multTranslate(width(), height());
+            multTranslate(-8, -8);
 
             const size = 32;
 
@@ -88,7 +89,7 @@ Batches: ${batches}`,
             drawRect({
                 width: size,
                 height: size,
-                anchor: "topright",
+                anchor: "botright",
                 color: rgb(0, 0, 0),
                 opacity: 0.8,
                 radius: 4,
@@ -101,7 +102,7 @@ Batches: ${batches}`,
                     width: 4,
                     height: size * 0.6,
                     anchor: "center",
-                    pos: vec2(-size / 3 * i, size * 0.5),
+                    pos: vec2(-size / 3 * i, -size * 0.5),
                     color: rgb(255, 255, 255),
                     radius: 2,
                     fixed: true,
@@ -117,7 +118,7 @@ Batches: ${batches}`,
             // bottom right corner
             pushTransform();
             multTranslate(width(), height());
-            multTranslate(-8, -8);
+            multTranslate(_k.debug.paused ? -48 : -8, -8);
 
             const pad = 8;
 
@@ -239,6 +240,49 @@ Batches: ${batches}`,
             drawFormattedText(ftext);
             popTransform();
         });
+    }
+
+    // draw watches
+    const entries = _k.debug.watchEntries;
+    if (entries.length > 0) {
+        let styles: TextStyles = {};
+        const minGap = 4;
+        const maxNameLength = entries.reduce((max, entry) => {
+            if (entry.type === "text") return max;
+            return Math.max(max, entry.name.length);
+        }, 0);
+
+        const text = entries
+            .map((entry) => {
+                styles = Object.assign(styles, entry.styles);
+
+                const spaces = " ".repeat(
+                    (maxNameLength + minGap) - entry.name.length,
+                );
+
+                if (entry.type === "text") {
+                    return `${entry.value}`;
+                }
+                else if (entry.type === "object") {
+                    return `${entry.name}:` + spaces
+                        + `${
+                            entry.format
+                                ? entry.format(entry.object[entry.key])
+                                : entry.object[entry.key]
+                        }`;
+                }
+                else if (entry.type === "property") {
+                    return `${entry.name}:` + spaces
+                        + `${entry.value}`;
+                }
+            })
+            .join("\n");
+
+        drawInspectText(
+            vec2(_k.gfx.width - 8, 8),
+            text,
+            styles,
+        );
     }
 }
 
