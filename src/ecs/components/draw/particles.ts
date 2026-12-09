@@ -1,13 +1,21 @@
+import {
+    getSpriteQuad,
+    getSpriteTexture,
+    type QuadFromSprite,
+    type SerializedQuadFromSpriteData,
+    type SerializedTextureFromSpriteData,
+    type TextureFromSprite,
+} from "../../../assets/sprite";
 import { KEvent } from "../../../events/events";
 import { drawRaw } from "../../../gfx/draw/drawRaw";
 import type { Texture } from "../../../gfx/gfx";
-import { Color } from "../../../math/color";
+import { Color, type SerializedColor } from "../../../math/color";
 import { lerp } from "../../../math/lerp";
 import { deg2rad, map, Quad, type ShapeType, vec2 } from "../../../math/math";
 import { rand } from "../../../math/random";
-import { Vec2 } from "../../../math/Vec2";
+import { type SerializedVec2, Vec2 } from "../../../math/Vec2";
 import { _k } from "../../../shared";
-import type { Comp } from "../../../types";
+import type { Comp, GameObj } from "../../../types";
 
 /**
  * A particle. Used on the {@link particles `particles()`} component.
@@ -114,12 +122,43 @@ export type ParticlesOpt = {
     /**
      * Quads from start to end for a particle.
      */
-    quads?: Quad[];
+    quads?: Quad[] | QuadFromSprite[];
     /**
      * Texture used for the particle.
      */
-    texture: Texture;
+    texture: Texture | TextureFromSprite;
 };
+
+/**
+ * The serialized {@link particles `particles()`} component.
+ *
+ * @group Components
+ * @subgroup Component Serialization
+ */
+export interface SerializedParticlesComp {
+    emitter: {
+        shape?: ShapeType;
+        lifetime?: number;
+        rate?: number;
+        position: SerializedVec2;
+        direction: number;
+        spread: number;
+    };
+    particles: {
+        max: number;
+        lifeTime?: [number, number];
+        speed?: [number, number];
+        acceleration?: [SerializedVec2, SerializedVec2];
+        damping?: [number, number];
+        angle?: [number, number];
+        angularVelocity?: [number, number];
+        scales?: number[] | SerializedVec2[];
+        colors?: SerializedColor[];
+        opacities?: number[];
+        quads?: SerializedQuadFromSpriteData[];
+        texture: SerializedTextureFromSpriteData;
+    };
+}
 
 /**
  * The {@link particles `particles()`} component.
@@ -146,6 +185,7 @@ export interface ParticlesComp extends Comp {
      * Called when the emitter expires
      */
     onEnd(cb: () => void): void;
+    serialize(): SerializedParticlesComp;
 }
 
 // cSpell: ignore popt eopt
@@ -418,5 +458,116 @@ export function particles(popt: ParticlesOpt, eopt: EmitterOpt): ParticlesComp {
         inspect() {
             return `count: ${count}/${popt.max}`;
         },
+        serialize(this: GameObj<ParticlesComp>) {
+            let spriteTexture: SerializedTextureFromSpriteData;
+            let spriteQuads: SerializedQuadFromSpriteData[] | undefined;
+
+            if (
+                "sprite" in popt.texture == false
+                || "frame" in popt.texture == false
+            ) {
+                throw new Error(
+                    `Unable to serialize particles component using custom texture. It's only possible using a Texture from an sprite, with getSpriteTexture(spr, frame)`,
+                );
+            }
+            spriteTexture = {
+                sprite: popt.texture.sprite,
+                frame: popt.texture.frame,
+            };
+
+            if (popt.quads) {
+                spriteQuads = popt.quads.map((sq) => {
+                    if ("sprite" in sq == false || "frame" in sq == false) {
+                        throw new Error(
+                            `Unable to serialize particles component using custom quads. It's only possible using a Quad from an sprite, with getSpriteQuad(spr, frame)`,
+                        );
+                    }
+                    const spriteQuad = { sprite: sq.sprite, frame: sq.frame };
+                    return spriteQuad;
+                });
+            }
+
+            const data: SerializedParticlesComp = {
+                emitter: {
+                    direction: this.emitter.direction,
+                    position: this.emitter.position.serialize(),
+                    spread: eopt.spread,
+                    lifetime: eopt.lifetime,
+                    rate: eopt.rate,
+                    shape: eopt.shape,
+                },
+                particles: {
+                    max: popt.max,
+                    texture: spriteTexture,
+                    quads: spriteQuads,
+                    acceleration: popt.acceleration
+                        ? [
+                            popt.acceleration[0].serialize(),
+                            popt.acceleration[1].serialize(),
+                        ]
+                        : undefined,
+                    angle: popt.angle,
+                    angularVelocity: popt.angularVelocity,
+                    colors: popt.colors?.map((c) => c.serialize()),
+                    damping: popt.damping,
+                    lifeTime: popt.lifeTime,
+                    opacities: popt.opacities,
+                    scales: popt.scales,
+                    speed: popt.speed,
+                },
+            };
+
+            return data;
+        },
     };
+}
+
+export function particlesFactory(data: SerializedParticlesComp) {
+    const emmiterOpt: EmitterOpt = { ...data.emitter, position: new Vec2() };
+
+    const spriteTexture = getSpriteTexture(
+        data.particles.texture.sprite,
+        data.particles.texture.frame,
+    );
+    if (!spriteTexture) {
+        throw new Error(
+            `Unable to create particles() component from serializated data. Sprite ${data.particles.texture.sprite} is missing.`,
+        );
+    }
+
+    let spriteQuads: QuadFromSprite[] | undefined;
+    if (data.particles.quads) {
+        spriteQuads = data.particles.quads.map((sq) => {
+            const spriteQuad = getSpriteQuad(sq.sprite, sq.frame);
+            if (!spriteQuad) {
+                throw new Error(
+                    `Unable to create particles() component from serializated data. Sprite ${sq.sprite} is missing.`,
+                );
+            }
+            return spriteQuad;
+        });
+    }
+
+    const particlesOpt: ParticlesOpt = {
+        ...data.particles,
+        texture: spriteTexture,
+        quads: spriteQuads,
+        acceleration: data.particles.acceleration
+            ? [
+                Vec2.deserialize(data.particles.acceleration[0]),
+                Vec2.deserialize(data.particles.acceleration[1]),
+            ]
+            : undefined,
+        scales: data.particles.scales
+            ? data.particles.scales.map((d) => {
+                if (typeof d == "object") return Vec2.deserialize(d);
+                else return d;
+            }) as (Vec2[] | number[])
+            : undefined,
+        colors: data.particles.colors
+            ? data.particles.colors.map((c) => (Color.deserialize(c)))
+            : undefined,
+    };
+
+    return particles(particlesOpt, emmiterOpt);
 }

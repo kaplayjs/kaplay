@@ -13,7 +13,9 @@ import type { SoundData } from "../assets/sound";
 import type {
     LoadSpriteOpt,
     LoadSpriteSrc,
+    QuadFromSprite,
     SpriteData,
+    TextureFromSprite,
 } from "../assets/sprite";
 import type { SpriteAtlasData } from "../assets/spriteAtlas";
 import type { AudioPlay, AudioPlayOpt } from "../audio/play";
@@ -4098,6 +4100,30 @@ export interface KAPLAYCtx {
      * @subgroup Getters
      */
     getSprite(name: string): Asset<SpriteData> | null;
+    /**
+     * Get a sprite frame's texture.
+     *
+     * @param name - The sprite name.
+     * @param frame - The frame from the sprite. Defaults to 0.
+     *
+     * @returns The texture.
+     * @since v4000.0
+     * @group Assets
+     * @subgroup Getters
+     */
+    getSpriteTexture(spr: string, frame?: number): TextureFromSprite | null;
+    /**
+     * Get a sprite frame's quad.
+     *
+     * @param name - The sprite name.
+     * @param frame - The frame from the sprite. Defaults to 0.
+     *
+     * @returns The texture.
+     * @since v4000.0
+     * @group Assets
+     * @subgroup Getters
+     */
+    getSpriteQuad(spr: string, frame?: number): QuadFromSprite | null;
     /**
      * Get SoundData from name.
      *
