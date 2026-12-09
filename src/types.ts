@@ -9,6 +9,17 @@ import type { ShaderData, Uniform } from "./assets/shader";
 import type { DEBUG_SYMBOLS } from "./constants/general";
 import type { KAPLAYCtx } from "./core/contextType";
 import type { TypesOpt } from "./core/taf";
+import type { BlendComp } from "./ecs/components/draw/blend";
+import type { ColorComp } from "./ecs/components/draw/color";
+import type { OpacityComp } from "./ecs/components/draw/opacity";
+import type { OutlineComp } from "./ecs/components/draw/outline";
+import type { ShaderComp } from "./ecs/components/draw/shader";
+import type { AnchorComp } from "./ecs/components/transform/anchor";
+import type { FixedComp } from "./ecs/components/transform/fixed";
+import type { PosComp } from "./ecs/components/transform/pos";
+import type { RotateComp } from "./ecs/components/transform/rotate";
+import type { ScaleComp } from "./ecs/components/transform/scale";
+import type { SkewComp } from "./ecs/components/transform/skew";
 import type { GameObjRaw } from "./ecs/entity/GameObjRaw";
 import type {
     BroadPhaseType,
@@ -17,10 +28,10 @@ import type {
 import type { LineCap, LineJoin } from "./gfx/draw/drawLine";
 import type { Picture } from "./gfx/draw/drawPicture";
 import type { FrameBuffer } from "./gfx/FrameBuffer";
-import type { Color, RGBAValue, RGBValue } from "./math/color";
+import type { Color, RGBAValue, RGBValue, SerializedColor } from "./math/color";
 import type { Circle, Ellipse, Line, Point, Polygon, Rect } from "./math/math";
 import type { RNGConfig } from "./math/random";
-import type { Vec2 } from "./math/Vec2";
+import type { SerializedVec2, Vec2 } from "./math/Vec2";
 import type { Defined, MergeObj } from "./utils/types";
 
 /**
@@ -868,7 +879,7 @@ export type TexFilter = "nearest" | "linear";
 export type TexWrap = "repeat" | "clampToEdge";
 
 /**
- * Common render properties.
+ * Common render properties used in draw functions.
  */
 export interface RenderProps {
     pos?: Vec2;
@@ -882,6 +893,39 @@ export interface RenderProps {
     uniform?: Uniform | null;
     blend?: BlendMode;
     outline?: Outline;
+    anchor?: Anchor | Vec2;
+}
+
+/**
+ * The object rendered props the ones that game object processes.
+ */
+export type GameObjRenderProps<T extends RenderProps = RenderProps> =
+    & Omit<T, "pos" | "scale" | "angle" | "skew" | "shader" | "fixed">
+    & {
+        shader?: string;
+        anchor?: Anchor | Vec2;
+    };
+
+export type RemoveRenderProps<T> = {
+    [K in keyof T as K extends keyof RenderProps ? never : K]: T[K];
+};
+
+/**
+ * The fake component that includes the render props that contains the stack render props.
+ */
+export interface InheritRenderProps extends Comp {
+    pos: PosComp["pos"];
+    scale: ScaleComp["scale"];
+    angle: RotateComp["angle"];
+    skew?: SkewComp["skew"];
+    color?: ColorComp["color"];
+    opacity?: OpacityComp["opacity"];
+    fixed?: FixedComp["fixed"];
+    shader?: ShaderComp["shader"];
+    uniform?: ShaderComp["uniform"];
+    blend?: BlendComp["blend"];
+    outline?: OutlineComp["outline"];
+    anchor?: AnchorComp["anchor"];
 }
 
 export interface Outline {

@@ -25,7 +25,7 @@ import { Color } from "../../../math/color";
 import { Rect, testRectPoint, vec2 } from "../../../math/math";
 import { Vec2 } from "../../../math/Vec2";
 import { _k } from "../../../shared";
-import type { Comp, GameObj, RenderProps } from "../../../types";
+import type { Comp, GameObj, GameObjRenderProps } from "../../../types";
 import { nextRenderAreaVersion } from "../physics/area";
 
 /**
@@ -223,9 +223,7 @@ export function text(t: string, opt: TextCompOpt = {}): TextComp {
     let _isDynamic = false;
 
     // obj props that are checked on update and trigger transform or reformat
-    let _renderProps:
-        | RenderProps & Record<"anchor", DrawTextOpt["anchor"]>
-        | null = null;
+    let _renderProps: GameObjRenderProps | null = null;
 
     // props that call update with reformat once on set
     const _props = {
