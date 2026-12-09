@@ -1,8 +1,6 @@
 import {
     getSpriteQuad,
     getSpriteTexture,
-    type QuadFromSprite,
-    type SerializedQuadFromSpriteData,
     type SerializedTextureFromSpriteData,
     type TextureFromSprite,
 } from "../../../assets/sprite";
@@ -11,7 +9,7 @@ import { drawRaw } from "../../../gfx/draw/drawRaw";
 import type { Texture } from "../../../gfx/gfx";
 import { Color, type SerializedColor } from "../../../math/color";
 import { lerp } from "../../../math/lerp";
-import { deg2rad, map, Quad, type ShapeType, vec2 } from "../../../math/math";
+import { deg2rad, map, Quad, type SerializedQuad, type ShapeType, vec2 } from "../../../math/math";
 import { rand } from "../../../math/random";
 import { type SerializedVec2, Vec2 } from "../../../math/Vec2";
 import { _k } from "../../../shared";
@@ -122,7 +120,7 @@ export type ParticlesOpt = {
     /**
      * Quads from start to end for a particle.
      */
-    quads?: Quad[] | QuadFromSprite[];
+    quads?: Quad[];
     /**
      * Texture used for the particle.
      */
@@ -155,7 +153,7 @@ export interface SerializedParticlesComp {
         scales?: number[] | SerializedVec2[];
         colors?: SerializedColor[];
         opacities?: number[];
-        quads?: SerializedQuadFromSpriteData[];
+        quads?: SerializedQuad[];
         texture: SerializedTextureFromSpriteData;
     };
 }
@@ -185,6 +183,9 @@ export interface ParticlesComp extends Comp {
      * Called when the emitter expires
      */
     onEnd(cb: () => void): void;
+    /**
+     * Note: Must use passing a TextureFromSprite in ParticleOpt.texture.
+     */
     serialize(): SerializedParticlesComp;
 }
 
@@ -460,7 +461,6 @@ export function particles(popt: ParticlesOpt, eopt: EmitterOpt): ParticlesComp {
         },
         serialize(this: GameObj<ParticlesComp>) {
             let spriteTexture: SerializedTextureFromSpriteData;
-            let spriteQuads: SerializedQuadFromSpriteData[] | undefined;
 
             if (
                 "sprite" in popt.texture == false
@@ -475,18 +475,6 @@ export function particles(popt: ParticlesOpt, eopt: EmitterOpt): ParticlesComp {
                 frame: popt.texture.frame,
             };
 
-            if (popt.quads) {
-                spriteQuads = popt.quads.map((sq) => {
-                    if ("sprite" in sq == false || "frame" in sq == false) {
-                        throw new Error(
-                            `Unable to serialize particles component using custom quads. It's only possible using a Quad from an sprite, with getSpriteQuad(spr, frame)`,
-                        );
-                    }
-                    const spriteQuad = { sprite: sq.sprite, frame: sq.frame };
-                    return spriteQuad;
-                });
-            }
-
             const data: SerializedParticlesComp = {
                 emitter: {
                     direction: this.emitter.direction,
@@ -499,7 +487,7 @@ export function particles(popt: ParticlesOpt, eopt: EmitterOpt): ParticlesComp {
                 particles: {
                     max: popt.max,
                     texture: spriteTexture,
-                    quads: spriteQuads,
+                    quads: popt.quads?.map((q) => q.serialize()),
                     acceleration: popt.acceleration
                         ? [
                             popt.acceleration[0].serialize(),
@@ -535,23 +523,10 @@ export function particlesFactory(data: SerializedParticlesComp) {
         );
     }
 
-    let spriteQuads: QuadFromSprite[] | undefined;
-    if (data.particles.quads) {
-        spriteQuads = data.particles.quads.map((sq) => {
-            const spriteQuad = getSpriteQuad(sq.sprite, sq.frame);
-            if (!spriteQuad) {
-                throw new Error(
-                    `Unable to create particles() component from serializated data. Sprite ${sq.sprite} is missing.`,
-                );
-            }
-            return spriteQuad;
-        });
-    }
-
     const particlesOpt: ParticlesOpt = {
         ...data.particles,
         texture: spriteTexture,
-        quads: spriteQuads,
+        quads: data.particles.quads ? data.particles.quads.map((q) => Quad.deserialize(q)) : undefined,
         acceleration: data.particles.acceleration
             ? [
                 Vec2.deserialize(data.particles.acceleration[0]),

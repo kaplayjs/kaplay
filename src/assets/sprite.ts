@@ -276,30 +276,14 @@ export function getSpriteTexture(
     return texture as TextureFromSprite;
 }
 
-export interface QuadFromSprite extends Quad {
-    sprite: string;
-    frame: number;
-}
-
 export function getSpriteQuad(
     name: string,
     frame: number = 0,
-): QuadFromSprite | null {
-    const quad = getSprite(name)?.data?.frames[frame].q;
-    if (!quad) return null;
-
-    (quad as QuadFromSprite).sprite = name;
-    (quad as QuadFromSprite).frame = frame;
-
-    return quad as QuadFromSprite;
+): Quad | null {
+    return getSprite(name)?.data?.frames[frame].q ?? null;
 }
 
 export interface SerializedTextureFromSpriteData {
-    sprite: string;
-    frame: number;
-}
-
-export interface SerializedQuadFromSpriteData {
     sprite: string;
     frame: number;
 }
