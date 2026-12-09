@@ -13,7 +13,6 @@ import type { SoundData } from "../assets/sound";
 import type {
     LoadSpriteOpt,
     LoadSpriteSrc,
-    QuadFromSprite,
     SpriteData,
     TextureFromSprite,
 } from "../assets/sprite";
@@ -4123,7 +4122,7 @@ export interface KAPLAYCtx {
      * @group Assets
      * @subgroup Getters
      */
-    getSpriteQuad(spr: string, frame?: number): QuadFromSprite | null;
+    getSpriteQuad(spr: string, frame?: number): Quad | null;
     /**
      * Get SoundData from name.
      *
