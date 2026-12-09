@@ -9,7 +9,14 @@ import { drawRaw } from "../../../gfx/draw/drawRaw";
 import type { Texture } from "../../../gfx/gfx";
 import { Color, type SerializedColor } from "../../../math/color";
 import { lerp } from "../../../math/lerp";
-import { deg2rad, map, Quad, type SerializedQuad, type ShapeType, vec2 } from "../../../math/math";
+import {
+    deg2rad,
+    map,
+    Quad,
+    type SerializedQuad,
+    type ShapeType,
+    vec2,
+} from "../../../math/math";
 import { rand } from "../../../math/random";
 import { type SerializedVec2, Vec2 } from "../../../math/Vec2";
 import { _k } from "../../../shared";
@@ -526,7 +533,9 @@ export function particlesFactory(data: SerializedParticlesComp) {
     const particlesOpt: ParticlesOpt = {
         ...data.particles,
         texture: spriteTexture,
-        quads: data.particles.quads ? data.particles.quads.map((q) => Quad.deserialize(q)) : undefined,
+        quads: data.particles.quads
+            ? data.particles.quads.map((q) => Quad.deserialize(q))
+            : undefined,
         acceleration: data.particles.acceleration
             ? [
                 Vec2.deserialize(data.particles.acceleration[0]),
