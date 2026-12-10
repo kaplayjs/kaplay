@@ -14,7 +14,7 @@ const friends = [
     "mark",
     "kat",
     "tga",
-    "lightening",
+    "lightning",
     "heart",
     "key",
     "meat",
