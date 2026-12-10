@@ -3,6 +3,7 @@ import {
     type SerializedTextureFromSpriteData,
     type TextureFromSprite,
 } from "../../../assets/sprite";
+import { getRenderProps } from "../../../game/utils";
 import {
     drawPolygon,
     type DrawPolygonOpt,
@@ -17,6 +18,7 @@ import type {
     GameObjRenderProps,
     InheritRenderProps,
     RemoveRenderProps,
+    RenderProps,
 } from "../../../types";
 import { nextRenderAreaVersion } from "../physics/area";
 import type { FillComp } from "./fill";
@@ -121,15 +123,16 @@ export function polygon(
                     triangulate: opt.triangulate!,
                     indices: opt.indices!,
                     offset: opt.offset!,
-                    // Render Props
-                    color: this.color!,
-                    opacity: this.opacity!,
-                    anchor: this.anchor!,
-                    outline: this.outline!,
-                    shader: this.shader!,
-                    uniform: this.uniform!,
-                    blend: this.blend!,
-                    // This line is to ensure render props are added here
+                    ...getRenderProps(this) as Required<GameObjRenderProps>,
+                    // Render Props if we remove them:
+                    // color: this.color!,
+                    // opacity: this.opacity!,
+                    // anchor: this.anchor!,
+                    // outline: this.outline!,
+                    // shader: this.shader!,
+                    // uniform: this.uniform!,
+                    // blend: this.blend!,
+                    // This line is to ensure render props are added here, useful if we remove getRenderProps some day
                 } satisfies Required<GameObjRenderProps<DrawPolygonOpt>>,
             );
         },

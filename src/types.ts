@@ -911,7 +911,7 @@ export type RemoveRenderProps<T> = {
 };
 
 /**
- * The fake component that includes the render props that contains the stack render props.
+ * The properties that contains the render props.
  */
 export interface InheritRenderProps extends Comp {
     pos: PosComp["pos"];
