@@ -1,7 +1,7 @@
-import type { GameObj } from "../types";
+import type { GameObj, GameObjRenderProps } from "../types";
 
 // Note: I will doom this soon 😈😈😈😈
-export function getRenderProps(obj: GameObj<any>) {
+export function getRenderProps(obj: GameObj<any>): GameObjRenderProps {
     return {
         color: obj.color,
         opacity: obj.opacity,

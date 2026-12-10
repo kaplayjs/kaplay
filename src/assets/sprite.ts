@@ -1,4 +1,5 @@
 import type { DrawSpriteOpt } from "../gfx/draw/drawSprite";
+import type { Texture } from "../gfx/gfx";
 import type { Frame } from "../gfx/TexPacker";
 import { Quad, quad } from "../math/math";
 import { _k } from "../shared";
@@ -255,6 +256,36 @@ export function resolveSprite(
 
 export function getSprite(name: string): Asset<SpriteData> | null {
     return _k.assets.sprites.get(name) ?? null;
+}
+
+export interface TextureFromSprite extends Texture {
+    sprite: string;
+    frame: number;
+}
+
+export function getSpriteTexture(
+    name: string,
+    frame: number = 0,
+): TextureFromSprite | null {
+    const texture = getSprite(name)?.data?.frames[frame].tex ?? null;
+    if (!texture) return null;
+
+    (texture as TextureFromSprite).sprite = name;
+    (texture as TextureFromSprite).frame = frame;
+
+    return texture as TextureFromSprite;
+}
+
+export function getSpriteQuad(
+    name: string,
+    frame: number = 0,
+): Quad | null {
+    return getSprite(name)?.data?.frames[frame].q ?? null;
+}
+
+export interface SerializedTextureFromSpriteData {
+    sprite: string;
+    frame: number;
 }
 
 // load a sprite to asset manager
