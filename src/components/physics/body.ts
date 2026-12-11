@@ -325,13 +325,13 @@ export function body(opt: BodyCompOpt = {}): BodyComp {
             }
 
             const dt = restDt();
-            if (dt) {
+            if (dt && prevPhysicsPos && nextPhysicsPos) {
                 // Check if no external changes were made
                 if (this.pos.x == prevDrawPos.x) {
                     // Interpolate physics steps
                     this.pos.x = lerp(
-                        prevPhysicsPos!.x,
-                        nextPhysicsPos!.x,
+                        prevPhysicsPos.x,
+                        nextPhysicsPos.x,
                         dt / fixedDt(),
                     );
                     // Copy to check for changes
@@ -340,8 +340,8 @@ export function body(opt: BodyCompOpt = {}): BodyComp {
                 if (this.pos.y == prevDrawPos.y) {
                     // Interpolate physics steps
                     this.pos.y = lerp(
-                        prevPhysicsPos!.y,
-                        nextPhysicsPos!.y,
+                        prevPhysicsPos.y,
+                        nextPhysicsPos.y,
                         dt / fixedDt(),
                     );
                     // Copy to check for changes
