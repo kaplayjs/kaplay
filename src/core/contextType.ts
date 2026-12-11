@@ -5277,9 +5277,10 @@ export interface KAPLAYCtx {
      */
     audioCtx: AudioContext;
     /**
-     * Create a new top-level audio channel routed through the master bus.
-     * Sounds played through play(src, { connectTo: channel.node }) will
-     * inherit this channel's volume/mute state.
+     * Create a new parent audio channel routed through the master bus.
+     *
+     * @param name The name of this channel
+     * @param opt Options to create the channel.
      *
      * @example
      * ```js
@@ -5294,6 +5295,7 @@ export interface KAPLAYCtx {
      *
      * @since v4000.0
      * @group Audio
+     * @returns An {@link AudioChannel `AudioChannel`}.
      */
     createChannel(name: string, opt: AudioChannelOpt): AudioChannel;
     /**
