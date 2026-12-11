@@ -44,7 +44,7 @@ So your change should look like:
 
 ## [unreleased]
 
-## [4000.0.0-alpha.28] - 2026-11-19
+## [4000.0.0-alpha.28] - 2026-12-08
 
 ### Breaking Changes
 
@@ -62,6 +62,7 @@ So your change should look like:
 - Added `onPause()`, `onUnpause()`, `onHide()`, and `onShow()` events for listening to the state of the `paused` and `hidden` properties on game objects (#1041) - @dragoncoder047
 - Added `KAPLAYOpt.lockResolution` to lock the canvas buffer resolution to the defined size and scale when resized by the `letterbox` option (#1106) - @imaginarny
 - Added `KAPLAYOpt.debugButtons` to rebind the buttons used for debug actions, with `Debug.setButton()` to modify them at runtime as well (#1136) - @amyspark-ng
+- Added `KAPLAYOpt.defaultCursor` including its API functions `setDefaultCursor()` and `getDefaultCursor()` (#1216) - @imaginarny
 - Added `KAPLAYOpt.inspectTextChars` to draw bounding boxes of each character in the `text()` component when debug inspect enabled (#1064) - @dragoncoder047, @imaginarny
 - Added `TextComp.pointToChar()` and `TextComp.pointToCharIndex()` to have the ability to check which character a point is hovering over in the `text()` component (#1064) - @dragoncoder047, @imaginarny
 - Added zero-width space word-break opportunities for wrapped text (#902) - @snowyukitty
@@ -115,9 +116,14 @@ So your change should look like:
 
 ### Examples
 
+- Added a new `ghostbusting` game example! (#1218) - @anthonygood
+- Added a new `candles` game example! (#1218) - @KeSuave
+- Added a new `spookstoppers` game example! (#1218) - @maxuostudios
+- Added a new `graveyardshooter` game example! (#1218) - @10kumargautamaditya-a11y
 - Added a new `gacha` example! (#1057) - @imaginarny
 - Added a new `singletonTags` example! (#1172) - @imaginarny
 - Added a new `textClick` example! (#1064) - @dragoncoder047
+- Added a new `defaultCursor` example! (#1216) - @imaginarny
 
 ### Fixed
 
@@ -146,8 +152,8 @@ So your change should look like:
 - Fixed text color defined in `styles`/`transform` not being applied to grapheme clusters (#1115) - @imaginarny
 - Fixed `level` errors caused by movement functions like `TileComp.tileMove()`, eliminating the need to manually trigger spatial map creation beforehand (#1078) - @SobennaStory
 - Fixed `text()` component always getting serialized with fixed width (#1179) - @imaginarny
-- Fixed `AudioPlay.time()` ignoring `speed`, `detune` and the `seek` option (#729) - @vtxe02023274
-
+- Fixed behavior when `AreaComp.cursor` used, cursor would only change on `AreaComp.onHover`, but wouldn't change back on `AreaComp.onHoverEnd` (#1216) - @amyspark-ng, @imaginarny
+- Fixed `sat()` resolving a collision along the wrong axis when one shape's projection contains the other's, e.g. a small body sinking into a wide platform was pushed out sideways instead of up (#1194) - @trackoor, @mflerackers
 
 ## [4000.0.0-alpha.27.1] - 2026-05-12
 
