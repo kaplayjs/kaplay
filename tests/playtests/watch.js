@@ -1,4 +1,5 @@
 kaplay();
+debug.inspect = true;
 
 // draw basic, only function
 let x = 0;

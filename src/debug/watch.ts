@@ -1,6 +1,7 @@
 import type { TextStyles } from "../gfx/draw/drawText";
 import { _k } from "../shared";
 import type { GameObj } from "../types";
+import type { NonCallableKeys } from "../utils/types";
 
 /**
  * An entry in the debugger watch window.
@@ -9,21 +10,25 @@ import type { GameObj } from "../types";
  */
 export type WatchEntry = {
     /**
-     * Whether it should stay throughout scenes.
-     */
-    stay?: boolean;
-    /**
      * The label of the value.
      */
-    label: string;
+    label: string | (() => string);
     /**
      * Function that returns the value as a string.
      */
     value: () => string;
     /**
+     * Whether it should stay throughout scenes.
+     */
+    stay?: boolean;
+    /**
      * Function that returns whether the entry should be displayed.
      */
     if?: () => boolean;
+    /**
+     * The position in the watch window at which to draw this specific entry. The order of the entries in it will be as they are added and updated.
+     */
+    order?: number;
 };
 
 /**
@@ -31,33 +36,17 @@ export type WatchEntry = {
  * @group Debug
  * @since v4000.0
  */
-type WatchOpt = {
+export type WatchOpt = {
     /**
      * The styles to which use when drawing the entries, all styles related to watches get merged in the end.
      */
     styles?: TextStyles;
-    /**
-     * The position in the watch window at which to draw this specific call. The order of the entries in it will be as they are in the array.
-     */
-    order?: number;
 };
 
-type WatchCall = { order: number; styles: TextStyles; entries: WatchEntry[] };
-
-// every call, oldest first
-const calls: WatchCall[] = [];
-// id -> call
-const watchCalls = new Map<string, WatchCall>();
-let nextOrder = 0;
-// is the array of calls of all the calls ever
-let watchData: { entries: WatchEntry[]; styles: TextStyles } = {
-    entries: [],
-    styles: {},
+type WatchCall = {
+    styles: TextStyles;
+    entries: WatchEntry[];
 };
-
-// is the "cache", determines whether to re-arrange the watchData object when it's asked for
-// when it's dirty, the object gets re-arranged
-let dirty = false;
 
 /**
  * The object that controls an existing watch call.
@@ -82,25 +71,70 @@ export interface WatchController {
     cancel(): void;
 }
 
+// every call, oldest first
+const calls: WatchCall[] = [];
+// id -> call
+const watchCalls = new Map<string, WatchCall>();
+let currentOrder = 0;
+// is the array of calls of all the calls ever
+let watchData: { entries: WatchEntry[]; styles: TextStyles } = {
+    entries: [],
+    styles: {},
+};
+
+// is the "cache", determines whether to re-arrange the watchData object when it's asked for
+// when it's dirty, the object gets re-arranged
+let dirty = false;
+
 function watch(
     label: string,
     source: string | (() => string) | WatchEntry | WatchEntry[],
-    opt?: WatchOpt,
+    opt: WatchOpt = {},
 ): WatchController {
     // first checks params and turns them into array if necessary
     let entries = [] as WatchEntry[];
 
     // only drawing text
     if (typeof source == "string") {
-        entries = [{ label: undefined as unknown as any, value: () => source }];
+        entries = [{
+            label: undefined as unknown as any,
+            value: () => source,
+        }];
     }
     // if it's a function
     else if (typeof source == "function") {
-        entries = [{ label: label, value: source as () => string }];
+        entries = [{
+            label: label,
+            value: source as () => string,
+        }];
     }
-    else if (!Array.isArray(source)) entries = [source];
+    else if (!Array.isArray(source)) {
+        entries = [{
+            ...source,
+        }];
+    }
     else {
         entries = source;
+    }
+
+    function organizeEntries(entriesArr: typeof entries) {
+        // update order in all new entries
+        const allEntries = calls.flatMap((call) => call.entries);
+        entriesArr = entriesArr.map((e) => {
+            if (e.order == undefined) {
+                e.order = allEntries.length - 1;
+            }
+
+            return { ...e, order: e.order };
+        });
+
+        // sort them by order before fixing them
+        // @ts-ignore
+        allEntries.sort((a, b) => a.order - b.order);
+        // fixes entries
+        allEntries.forEach((entry, index) => {
+            entry.order = index;
+        });
     }
 
     // if there's already a call it just updates the entries
@@ -111,13 +145,15 @@ function watch(
     else {
         // if not, creates the call and pushes it
         call = {
-            order: opt?.order ?? nextOrder++,
             styles: opt?.styles ?? {},
             entries: [...entries],
         };
         calls.push(call);
         watchCalls.set(label, call);
     }
+
+    organizeEntries(entries);
+
     // it's gonna be dirty anyways
     dirty = true;
 
@@ -125,6 +161,7 @@ function watch(
         add(entries) {
             const arr = Array.isArray(entries) ? entries : [entries];
             call.entries.push(...arr);
+            organizeEntries(arr);
             dirty = true;
         },
         remove(label) {
@@ -161,27 +198,31 @@ function watchMouse(
     }, opt);
 }
 
-type NonCallableKeys<T> = {
-    [K in keyof T]: T[K] extends (...args: any[]) => any ? never : K;
-}[keyof T];
-
 type PropOption<T extends GameObj> = {
     comp?: never;
     prop: NonCallableKeys<T>;
     label?: string;
     formatValue?: (v: any) => string;
-    if?: WatchEntry["if"];
-    stay?: WatchEntry["stay"];
 };
 
 type CompOption = {
     prop?: never;
     comp: string;
-    if?: WatchEntry["if"];
-    stay?: WatchEntry["stay"];
 };
 
-type WatchObjEntryParams<T extends GameObj> = PropOption<T> | CompOption;
+/**
+ * Union type of the available param options for a {@link watchObj `watchObj()`} call.
+ */
+export type WatchObjEntryParams<T extends GameObj> =
+    & (
+        | PropOption<T>
+        | CompOption
+    )
+    & {
+        if?: WatchEntry["if"];
+        stay?: WatchEntry["stay"];
+        order?: WatchEntry["order"];
+    };
 
 // object -> (entry id -> the call that holds that entry)
 const objCalls = new WeakMap<GameObj, Map<string, WatchCall>>();
@@ -197,10 +238,13 @@ function toWatchEntry(obj: GameObj, entry: any): WatchEntry & { id: string } {
         const inspectFunction = obj.c(id)?.inspect;
         return {
             id: "comp:" + id,
-            label: undefined as any,
-            // @ts-ignore
-            value: inspectFunction ? inspectFunction : () => `No comp:${id}`,
+            label: inspectFunction
+                ? (inspectFunction as () => string)
+                : () => `No comp:${id}`,
+            value: undefined as unknown as any,
             if: entry.if,
+            stay: entry.stay,
+            order: entry.order,
         };
     }
 
@@ -212,6 +256,8 @@ function toWatchEntry(obj: GameObj, entry: any): WatchEntry & { id: string } {
             ? () => entry.formatValue(obj[entry.prop])
             : () => obj[entry.prop],
         if: entry.if,
+        stay: entry.stay,
+        order: entry.order,
     };
 }
 
@@ -243,8 +289,6 @@ function upsertEntry(
         call.entries.push(entry);
         map.set(entry.id, call);
     }
-    // something change so it dirties the cache
-    dirty = true;
 }
 
 function watchObj<T extends GameObj>(
@@ -256,7 +300,6 @@ function watchObj<T extends GameObj>(
 ) {
     // creates the call
     const call: WatchCall = {
-        order: opt?.order ?? nextOrder++,
         styles: opt?.styles ?? {},
         entries: [],
     };
@@ -278,11 +321,56 @@ function watchObj<T extends GameObj>(
         }
     }
 
+    function organizeEntries(entriesArr: typeof call.entries) {
+        // update order in all new entries
+        const allEntries = calls.flatMap((call) => call.entries);
+        entriesArr = entriesArr.map((e) => {
+            if (e.order == undefined) {
+                e.order = allEntries.length - 1;
+            }
+
+            return { ...e, order: e.order };
+        });
+
+        // sort them by order before fixing them
+        // @ts-ignore
+        allEntries.sort((a, b) => a.order - b.order);
+        // fixes entries
+        allEntries.forEach((entry, index) => {
+            entry.order = index;
+        });
+    }
+
+    function cancel() {
+        // get the map for this object
+        const map = objCalls.get(obj);
+        // for every entry deletes it from the map
+        for (const e of call.entries as any[]) {
+            if (map?.get(e.id) === call) map.delete(e.id);
+        }
+        // removes everything
+        call.entries = [];
+
+        const i = calls.indexOf(call);
+        if (i >= 0) calls.splice(i, 1);
+        // dirties it so it updates
+        dirty = true;
+    }
+
+    // destroying the object cancels all watches related
+    obj.onDestroy(cancel);
+
+    organizeEntries(call.entries);
+    // something change so it dirties the cache
+    dirty = true;
+
     return {
         add(entries: any[]) {
-            for (const e of toArray(entries)) {
+            const entriesArr = toArray(entries);
+            for (const e of entriesArr) {
                 upsertEntry(obj, call, toWatchEntry(obj, e));
             }
+            organizeEntries(entriesArr);
         },
         remove(entry: any) {
             // gets the id in entry
@@ -305,21 +393,7 @@ function watchObj<T extends GameObj>(
             // dirties it so it updates
             dirty = true;
         },
-        cancel() {
-            // get the map for this object
-            const map = objCalls.get(obj);
-            // for every entry deletes it from the map
-            for (const e of call.entries as any[]) {
-                if (map?.get(e.id) === call) map.delete(e.id);
-            }
-            // removes everything
-            call.entries = [];
-
-            const i = calls.indexOf(call);
-            if (i >= 0) calls.splice(i, 1);
-            // dirties it so it updates
-            dirty = true;
-        },
+        cancel,
     };
 }
 
@@ -333,11 +407,23 @@ export function createWatchFunctions() {
                     ...calls.flatMap((call) => call.styles),
                 );
                 // pushes new entries to watchData.entries
-                watchData.entries = [...calls].sort((a, b) => a.order - b.order)
-                    .flatMap((call) => call.entries);
+                watchData.entries = calls.flatMap((call) => call.entries)
+                    // @ts-ignore will always be defined
+                    .sort((a, b) => a.order - b.order);
                 dirty = false;
             }
             return watchData;
+        },
+        _clearSceneWatches() {
+            for (let n = calls.length - 1; n >= 0; n--) {
+                const call = calls[n];
+                call.entries = call.entries.filter((e) => e.stay);
+                if (call.entries.length === 0) calls.splice(n, 1);
+            }
+
+            for (const [id, call] of watchCalls) {
+                if (!calls.includes(call)) watchCalls.delete(id);
+            }
         },
         watch,
         unwatch,

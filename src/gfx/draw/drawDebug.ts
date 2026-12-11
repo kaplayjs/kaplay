@@ -245,7 +245,7 @@ Batches: ${batches}`,
 
     // draw watches
     const flatWatchData = _k.debug.getWatchData();
-    if (flatWatchData.entries.length > 0) {
+    if (_k.debug.inspect && flatWatchData.entries.length > 0) {
         let styles: TextStyles = flatWatchData.styles;
         const entries = flatWatchData.entries.filter((entry) =>
             !entry.if || entry.if()
@@ -260,30 +260,38 @@ Batches: ${batches}`,
                 if (entry.label === undefined || entry.value === undefined) {
                     return max;
                 }
-                return Math.max(max, len(entry.label));
+                return Math.max(max, len(entry.label as string));
             },
             0,
         );
 
         const width = entries.reduce((max: number, entry: WatchEntry) => {
+            const label = typeof entry.label === "function"
+                ? entry.label()
+                : entry.label;
             const value = entry.value ? String(entry.value()) : undefined;
-            const l = entry.label !== undefined && value !== undefined
+            const l = label !== undefined && value !== undefined
                 ? maxNameLength + 1 + minGap + len(value)
-                : len(entry.label ?? value ?? "");
+                // if there's only one of them, check its length
+                : len(label ?? value ?? "");
             return Math.max(max, l);
         }, 0);
 
         const text = entries
             .map((entry: WatchEntry) => {
-                const value = entry.value();
+                const value = entry.value ? entry.value() : undefined;
 
                 // if there's only value, draw centered
-                if (entry.label == undefined) {
+                if (entry.label == undefined && value) {
                     const pad = Math.max(
                         0,
                         Math.floor((width - len(value)) / 2),
                     );
                     return " ".repeat(pad) + value;
+                }
+                // if there's only label, draw left aligned
+                else if (typeof entry.label == "function") {
+                    return `${entry.label()}`;
                 }
 
                 // if there's label and value, just draw regularly

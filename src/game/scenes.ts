@@ -61,18 +61,8 @@ export function go(name: string, ...args: unknown[]) {
         // clear watches that don't have stay
         // has to be before the actual scene changes or else this will run after
         // the new watches from the scene are added
-        // TODO: do this again
-        // _k.debug.watchEntries.forEach((entry) => {
-        //     if (!entry.stay && entry.type == "object") {
-        //         _k.debug.unwatch(entry.object, entry.key);
-        //     }
-        //     else if (!entry.stay && entry.type == "property") {
-        //         _k.debug.unwatchQuick(entry.name);
-        //     }
-        //     else if (!entry.stay && entry.type == "text") {
-        //         _k.debug.unwatchText(entry.name);
-        //     }
-        // });
+        // @ts-ignore
+        _k.debug._clearSceneWatches();
 
         _k.game.currentSceneArgs = args;
         _k.game.scenes[name](...args);
