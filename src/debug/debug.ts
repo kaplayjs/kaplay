@@ -1,4 +1,3 @@
-import type { WatchOptions } from "node:fs";
 import type { App } from "../app/app";
 import type { ButtonBinding } from "../app/inputBindings";
 import type { InternalAudioCtx } from "../audio/audio";
@@ -240,7 +239,7 @@ export interface Debug {
      * @param label The label as to identify this call. (default: `"mousePos"`)
      */
     watchMouse(
-        opt?: WatchOptions & Pick<WatchEntry, "if" | "stay">,
+        opt?: WatchOpt & Pick<WatchEntry, "if" | "stay">,
         label?: string,
     ): WatchController;
     /**
