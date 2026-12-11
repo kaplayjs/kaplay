@@ -1,15 +1,21 @@
+import type { WatchOptions } from "node:fs";
 import type { App } from "../app/app";
 import type { ButtonBinding } from "../app/inputBindings";
 import type { InternalAudioCtx } from "../audio/audio";
 import { DEBUG_SYMBOLS, LOG_MAX } from "../constants/general";
 import type { FrameRenderer } from "../core/frameRendering";
-import type { TextCompOpt } from "../ecs/components/draw/text";
 import type { Game } from "../game/game";
 import type { TextStyles } from "../gfx/draw/drawText";
 import type { AppGfxCtx } from "../gfx/gfxApp";
 import { _k } from "../shared";
 import type { KAPLAYOpt } from "../types";
 import type { Recording } from "./record";
+import {
+    createWatchFunctions,
+    type WatchController,
+    type WatchEntry,
+    type WatchEntryParams,
+} from "./watch";
 
 /**
  * Available debugging message styles.
@@ -32,56 +38,6 @@ export type DebugLog = {
     msg: DebugMessage;
     time: number;
     style: DebugLogStyle;
-};
-
-/**
- * @group Debug
- */
-export type WatchEntry<T extends object = any> =
-    | {
-        type: "object";
-        object: T;
-        key: keyof T;
-        name: string;
-        index: number;
-        stay: boolean;
-        styles: TextStyles;
-        format?: (v: unknown) => string;
-    }
-    | {
-        type: "property";
-        name: string;
-        value: unknown;
-        index: number;
-        stay: boolean;
-        styles: TextStyles;
-    }
-    | {
-        type: "text";
-        name: string;
-        value: string;
-        index: number;
-        stay: boolean;
-        styles: TextStyles;
-    };
-
-/**
- * Options for the {@link Debug.watch `debug.watch()`} and other Watch functions.
- *
- * @group Debug
- * @since v4000.0
- */
-type WatchOpt = {
-    /** For {@link Debug.watch `debug.watch()`}. The description of the value. */
-    name?: string;
-    /** For {@link Debug.watch `debug.watch()`}. Custom function for what comes in the value column. */
-    format?: (v: unknown) => string;
-    /** The position (zero-based indexing) of the watch. Later ones will override ones defined before. */
-    index?: number;
-    /** Wheter the watch should stay when changing scenes. */
-    stay?: boolean;
-    /** Stylesheet for styled chunks, similar to {@link TextCompOpt.styles}. All watch styles are merged into one, so don't override and reuse styles between watch calls. */
-    styles?: TextStyles;
 };
 
 /**
@@ -112,13 +68,6 @@ export interface Debug {
      * @since v2000.1
      */
     curRecording: Recording | null;
-    /**
-     * Gets the watch objects/properties/texts as a sorted Array.
-     *
-     * @group debug
-     * @since v4000.0
-     */
-    readonly watchEntries: WatchEntry[];
     /**
      * Current frames per second, that the game is running using
      * (may be limited by the `maxFPS` or `maxTimeStep` options)
@@ -224,156 +173,76 @@ export interface Debug {
      */
     setButton(btn: keyof typeof DEBUG_SYMBOLS, binding: ButtonBinding): void;
     /**
-     * Adds an object/property debugger panel to track its value.
-     * @param object The object to check the key from.
-     * @param key The key to check.
-     * @param opt Optional parameters for watch.
+     * Returns the data stored related to debugging watches.
+     *
+     * @since v4000.0
+     */
+    getWatchData(): { entries: WatchEntry[]; styles: TextStyles };
+    /**
+     * Adds one or multiple entries to the watch debugger panel to track values.
+     *
+     * @param label The initial label or string that identifies this watch call.
+     * @param source The params for your watch, can either be a function that returns the value or one or multiple {@link WatchEntryParams `WatchEntryParams`}
      *
      * @example
      * ```js
-     * const bean = add([
-     *      pos(wave(10, 50, time()), 0)
+     * let x = 0;
+     * watch("x", () => x);
+     * ```
+     * Can also be used like this:
+     * ```js
+     * watch("x", { label: "my x", value: () => `${x} units` });
+     * ```
+     * Or like this:
+     * ```js
+     * watch("x", [
+     *      { label: "my x", value: () => `${x} units` },
+     * ]);
+     * ```
+     * If you wanted to only draw text, you could do this:
+     * ```js
+     * watch("Look at me go!");
+     * ```
+     *
+     * @since v4000.0
+     * @returns A {@link WatchController `WatchController`}
+     */
+    watch(
+        label: string,
+        source?:
+            | string
+            | (() => string)
+            | WatchEntryParams
+            | WatchEntryParams[],
+    ): WatchController;
+    /**
+     * Completely removes a {@link watch `watch()`} call and all of its entries.
+     *
+     * @param label The label that identifies the watch call
+     *
+     * @example
+     * ```js
+     * watch("x", [
+     *      { label: "my x", value: () => `${x} units` },
      * ]);
      *
-     * // Will show bean's position as "bean's position" in the first position.
-     * debug.watch(bean, "pos", "bean's position", 0);
-     * ```
-     * @group debug
-     * @since v4000.0
-     */
-    watch<T extends object>(
-        object: T,
-        key: keyof T,
-        opt?: WatchOpt,
-    ): void;
-    /**
-     * Removes an existing watch.
-     * @param object The object to remove the key from.
-     * @param key The key to remove.
-     *
-     * @example
-     * ```js
-     * const bean = add([
-     *      pos(wave(10, 50, time()), 0)
-     * ]);
-     *
-     * // Will show bean's position as "bean's position" in the first position.
-     * debug.watch(bean, "pos", "bean's position", 0);
-     *
-     * // Bean destroyed, no longer needed.
-     * bean.destroy();
-     * debug.unwatch(bean, "pos");
-     * ```
-     * @group debug
-     * @since v4000.0
-     */
-    unwatch<T extends object>(
-        object: T,
-        key: keyof T,
-    ): void;
-    /**
-     * Adds an property debugger panel to track its value. Must run onUpdate.
-     * @param name The name the value will show up as.
-     * @param key The value to show.
-     * @param opt Optional parameters for the quick watch.
-     *
-     * @example
-     * ```js
-     * onUpdate(() => {
-     *      debug.quickWatch("enemies", get("enemy").length)
-     * })
-     * ```
-     * @group debug
-     * @since v4000.0
-     */
-    quickWatch(
-        name: string,
-        value: unknown,
-        opt: Omit<WatchOpt, "name" | "format">,
-    ): void;
-    /**
-     * Removes an existing property watcher.
-     * @param name The name the value to remove.
-     *
-     * @example
-     * ```js
-     * onUpdate(() => {
-     *      const enemiesLength = get("enemy").length
-     *      if (enemiesLength > 0) debug.quickWatch("enemies", get("enemy").length)
-     *      else debug.unwatchQuick("enemies")
-     * })
-     * ```
-     * @group debug
-     * @since v4000.0
-     */
-    unwatchQuick(
-        name: string,
-    ): void;
-    /**
-     * Adds a simple text to the debugger watch panel.
-     *
-     * @param name The unique name of this text.
-     * @param value The text to show.
-     * @param opt Optional parameters for text watch.
-     *
-     * @example
-     * ```js
-     * const bean = add([
-     *      pos(wave(10, 50, time()), 0)
-     * ]);
-     *
-     * // Will show bean's position as "bean's position" in the first position.
-     * debug.watch(bean, "pos", "bean's position", 0);
-     * // Add header to sepparate from quickWatches
-     * debug.watchText("divider", "----------------", 1); // On index 1 so it shows after bean's position.
-     * onUpdate(() => {
-     *      const enemiesLength = get("enemy").length
-     *      // On index 2 so it shows after the header
-     *      if (enemiesLength > 0) debug.quickWatch("enemies", get("enemy").length, 2)
-     *      else debug.unwatchQuick("enemies")
-     * })
+     * // Remove it
+     * unwatch("x");
      * ```
      *
-     * @group debug
      * @since v4000.0
      */
-    watchText(
-        name: string,
-        value: string,
-        opt: Omit<WatchOpt, "name" | "format">,
-    ): void;
+    unwatch(label: string): void;
     /**
-     * Removes an existing watch text.
-     * @param name The name the text to remove.
+     * Adds a simple watch call to track the mouse's position.
      *
-     * @example
-     * ```js
-     * debug.unwatchText("divider");
-     * ```
-     * @group debug
-     * @since v4000.0
+     * @param opt The option for watch, including {@link WatchEntryParams.if `WatchEntryParams.if()`} and {@link WatchEntryParams.stay `WatchEntryParams.stay`}.
+     * @param label The label as to identify this call. (default: `"mousePos"`)
      */
-    unwatchText(
-        name: string,
-    ): void;
-    /**
-     * Adds a quick watcher for the mouse's position. Can get removed with {@link unwatchMouse `unwatchMouse()`}.
-     *
-     * @param name The custom name it will show up as.
-     * @param index The position it will show in the list.
-     * @param stay Wheter it should stay between scene changes.
-     *
-     * @group debug
-     * @since v4000.0
-     */
-    watchMouse(name?: string, index?: number, stay?: boolean): void;
-    /**
-     * Removes a {@link watchMouse `watchMouse()`}.
-     *
-     * @group debug
-     * @since v4000.0
-     */
-    unwatchMouse(): void;
+    watchMouse(
+        opt?: WatchOptions & Pick<WatchEntryParams, "if" | "stay">,
+        label?: string,
+    ): WatchController;
 }
 
 export const createDebug = (
@@ -385,23 +254,6 @@ export const createDebug = (
     fr: FrameRenderer,
 ): Debug => {
     let debugPaused = false;
-
-    // a map with all the watch entries
-    const watchEntries = new Map<symbol, WatchEntry>();
-    // for every game object, "stores" a map with watch entries
-    // if bean is destroyed and its garbage collected this gets cleared too
-    const objectSymbols = new WeakMap<object, Map<PropertyKey, symbol>>();
-    let nextWatchIndex = 0;
-
-    // goes through all the entries and bumps their values so one with a recenter index gets added on top
-    function bumpIndicesFrom(startIndex: number): void {
-        for (const entry of watchEntries.values()) {
-            if (entry.index >= startIndex) {
-                entry.index++;
-            }
-        }
-        nextWatchIndex = Math.max(nextWatchIndex + 1, startIndex + 1);
-    }
 
     const debug = {
         inspect: false,
@@ -470,146 +322,7 @@ export const createDebug = (
                 binding,
             );
         },
-        get watchEntries() {
-            return Array.from(watchEntries.values()).sort((a, b) =>
-                a.index - b.index
-            );
-        },
-        watch<T extends object = any>(
-            object: T,
-            key: keyof T,
-            opt: WatchOpt = { name: String(key) },
-        ): void {
-            opt.name = opt.name ?? String(key);
-            // looks up the info for that object, if no info creates a map
-            let keyMap = objectSymbols.get(object);
-            if (!keyMap) {
-                keyMap = new Map();
-                objectSymbols.set(object, keyMap);
-            }
-
-            let id = keyMap.get(key);
-            if (!id) {
-                // if no id for that key stores as symbol, making it unique
-                id = Symbol(opt.name);
-                keyMap.set(key, id);
-            }
-
-            const existing = watchEntries.get(id);
-            if (existing && existing.type === "object") {
-                existing.name = opt.name as string;
-                if (opt?.index !== undefined && existing.index !== opt?.index) {
-                    bumpIndicesFrom(opt.index);
-                    existing.index = opt.index;
-                }
-            }
-            else {
-                if (opt?.index !== undefined) bumpIndicesFrom(opt.index);
-                watchEntries.set(id, {
-                    type: "object",
-                    object,
-                    key,
-                    name: opt.name as string,
-                    styles: opt.styles ?? {},
-                    index: opt.index ?? nextWatchIndex++,
-                    stay: opt?.stay ?? false,
-                    format: opt?.format ?? undefined,
-                });
-            }
-        },
-
-        quickWatch(
-            name,
-            value,
-            opt,
-        ): void {
-            // Symbol.for makes it so every time you pass this name it returns the same symbol
-            // this is why it doesn't need the object reference
-            const id = Symbol.for(`watch:${name}`);
-            const existing = watchEntries.get(id);
-
-            if (existing && existing.type === "property") {
-                existing.value = value;
-                if (opt?.index !== undefined && existing.index !== opt.index) {
-                    bumpIndicesFrom(opt.index);
-                    existing.index = opt.index;
-                }
-            }
-            else {
-                // if index is undefined it bumps the indexes for the new one, only does it if undefined
-                if (opt?.index !== undefined) bumpIndicesFrom(opt.index);
-                watchEntries.set(id, {
-                    type: "property",
-                    value,
-                    name,
-                    index: opt?.index ?? nextWatchIndex++,
-                    stay: opt?.stay ?? false,
-                    styles: opt?.styles ?? {},
-                });
-            }
-        },
-
-        unwatch<T extends object>(object: T, key: keyof T): void {
-            const keyMap = objectSymbols.get(object);
-            const id = keyMap?.get(key);
-            if (!id) return;
-
-            keyMap?.delete(key);
-            watchEntries.delete(id);
-        },
-
-        unwatchQuick(name: string): void {
-            // lookup of O(1) so can get safely deleted everyframe
-            watchEntries.delete(Symbol.for(`watch:${name}`));
-        },
-
-        watchText(
-            name: string,
-            value: string,
-            opt: WatchOpt,
-        ): void {
-            // Symbol.for makes it so every time you pass this name it returns the same symbol
-            // this is why it doesn't need the object reference
-            const id = Symbol.for(`text:${name}`);
-            const existing = watchEntries.get(id);
-
-            if (existing && existing.type === "text") {
-                existing.value = value;
-                if (opt?.index !== undefined && existing.index !== opt?.index) {
-                    bumpIndicesFrom(opt.index);
-                    existing.index = opt.index;
-                }
-            }
-            else {
-                if (opt?.index !== undefined) bumpIndicesFrom(opt.index);
-
-                watchEntries.set(id, {
-                    type: "text",
-                    name,
-                    value,
-                    index: opt?.index ?? nextWatchIndex++,
-                    stay: opt?.stay ?? false,
-                    styles: opt?.styles ?? {},
-                });
-            }
-        },
-
-        unwatchText(name: string): void {
-            // lookup of O(1) so can get safely deleted everyframe
-            watchEntries.delete(Symbol.for(`text:${name}`));
-        },
-
-        watchMouse(name?: string, index?: number, stay?: boolean): void {
-            this.watch(_k.app.state, "mousePos", {
-                name: name ?? "mousePos",
-                index,
-                stay,
-            });
-        },
-
-        unwatchMouse() {
-            this.unwatch(_k.app.state, "mousePos");
-        },
+        ...createWatchFunctions(),
     } satisfies Debug;
 
     return debug;

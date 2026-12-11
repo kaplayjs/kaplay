@@ -1,9 +1,10 @@
 import { DBG_FONT, LOG_TIME } from "../../constants/general";
+import type { WatchEntry } from "../../debug/watch";
 import { isPaused } from "../../ecs/entity/utils";
 import { rgb } from "../../math/color";
 import { vec2, wave } from "../../math/math";
 import { _k } from "../../shared";
-import { formatText } from "../formatText";
+import { compileStyledText, formatText } from "../formatText";
 import {
     height,
     multTranslate,
@@ -243,38 +244,54 @@ Batches: ${batches}`,
     }
 
     // draw watches
-    const entries = _k.debug.watchEntries;
-    if (entries.length > 0) {
-        let styles: TextStyles = {};
+    const flatWatchData = _k.debug.getWatchData();
+    if (flatWatchData.entries.length > 0) {
+        let styles: TextStyles = flatWatchData.styles;
+        console.log(styles);
+        const entries = flatWatchData.entries.filter((entry) =>
+            !entry.if || entry.if()
+        );
         const minGap = 4;
-        const maxNameLength = entries.reduce((max, entry) => {
-            if (entry.type === "text") return max;
-            return Math.max(max, entry.name.length);
+
+        // length of a string without its style tags
+        const len = (s: string) => compileStyledText(s).text.length;
+
+        const maxNameLength = entries.reduce(
+            (max: number, entry) => {
+                if (entry.label === undefined || entry.value === undefined) {
+                    return max;
+                }
+                return Math.max(max, len(entry.label));
+            },
+            0,
+        );
+
+        const width = entries.reduce((max: number, entry: WatchEntry) => {
+            const value = entry.value ? String(entry.value()) : undefined;
+            const l = entry.label !== undefined && value !== undefined
+                ? maxNameLength + 1 + minGap + len(value)
+                : len(entry.label ?? value ?? "");
+            return Math.max(max, l);
         }, 0);
 
         const text = entries
-            .map((entry) => {
-                styles = Object.assign(styles, entry.styles);
+            .map((entry: WatchEntry) => {
+                const value = entry.value();
 
+                // if there's only one of them, draw centered
+                if (entry.label == undefined) {
+                    const pad = Math.max(
+                        0,
+                        Math.floor((width - len(value)) / 2),
+                    );
+                    return " ".repeat(pad) + value;
+                }
+
+                // if there's label and value, just draw regularly
                 const spaces = " ".repeat(
-                    (maxNameLength + minGap) - entry.name.length,
+                    (maxNameLength + minGap) - len(entry.label),
                 );
-
-                if (entry.type === "text") {
-                    return `${entry.value}`;
-                }
-                else if (entry.type === "object") {
-                    return `${entry.name}:` + spaces
-                        + `${
-                            entry.format
-                                ? entry.format(entry.object[entry.key])
-                                : entry.object[entry.key]
-                        }`;
-                }
-                else if (entry.type === "property") {
-                    return `${entry.name}:` + spaces
-                        + `${entry.value}`;
-                }
+                return `${entry.label}:${spaces}${value}`;
             })
             .join("\n");
 
