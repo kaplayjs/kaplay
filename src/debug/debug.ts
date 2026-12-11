@@ -4,10 +4,19 @@ import type { InternalAudioCtx } from "../audio/audio";
 import { DEBUG_SYMBOLS, LOG_MAX } from "../constants/general";
 import type { FrameRenderer } from "../core/frameRendering";
 import type { Game } from "../game/game";
+import type { TextStyles } from "../gfx/draw/drawText";
 import type { AppGfxCtx } from "../gfx/gfxApp";
 import { _k } from "../shared";
-import type { KAPLAYOpt } from "../types";
+import type { GameObj, KAPLAYOpt } from "../types";
+import type { NonCallableKeys } from "../utils/types";
 import type { Recording } from "./record";
+import {
+    createWatchFunctions,
+    type WatchController,
+    type WatchEntry,
+    type WatchObjEntryParams,
+    type WatchOpt,
+} from "./watch";
 
 /**
  * Available debugging message styles.
@@ -54,6 +63,12 @@ export interface Debug {
      * Show the debug log or not.
      */
     showLog: boolean;
+    /**
+     * The recording handle if currently in recording mode.
+     *
+     * @since v2000.1
+     */
+    curRecording: Recording | null;
     /**
      * Current frames per second, that the game is running using
      * (may be limited by the `maxFPS` or `maxTimeStep` options)
@@ -133,12 +148,6 @@ export interface Debug {
      */
     error(...message: DebugMessage[]): void;
     /**
-     * The recording handle if currently in recording mode.
-     *
-     * @since v2000.1
-     */
-    curRecording: Recording | null;
-    /**
      * Get total number of objects.
      *
      * @since v3001.0
@@ -164,6 +173,117 @@ export interface Debug {
      * @subgroup Buttons API, Debug
      */
     setButton(btn: keyof typeof DEBUG_SYMBOLS, binding: ButtonBinding): void;
+    /**
+     * Returns the data stored related to debugging watches.
+     *
+     * @since v4000.0
+     */
+    getWatchData(): { entries: WatchEntry[]; styles: TextStyles };
+    /**
+     * Adds one or multiple entries to the watch debugger panel to track values.
+     *
+     * @param label The initial label or string that identifies this watch call.
+     * @param source The params for your watch, can either be a function that returns the value or one or multiple {@link WatchEntry `WatchEntry`} or a string for plain text.
+     * @param opt Can be used to order them or add styles to it.
+     *
+     * @example
+     * ```js
+     * let x = 0;
+     * watch("x", () => x);
+     * ```
+     * Can also be used like this:
+     * ```js
+     * watch("x", { label: "my x", value: () => `${x} units` });
+     * ```
+     * Or like this:
+     * ```js
+     * watch("x", [
+     *      { label: "my x", value: () => `${x} units` },
+     * ]);
+     * ```
+     * If you wanted to only draw text, you could do this:
+     * ```js
+     * watch("textname", "Look at me go!");
+     * ```
+     *
+     * @since v4000.0
+     * @returns A {@link WatchController `WatchController`}
+     */
+    watch(
+        label: string,
+        source?: string | (() => string) | WatchEntry | WatchEntry[],
+        opt?: WatchOpt,
+    ): WatchController;
+    /**
+     * Completely removes a {@link watch `watch()`} call and all of its entries.
+     *
+     * @param label The label that identifies the watch call
+     *
+     * @example
+     * ```js
+     * watch("x", [
+     *      { label: "my x", value: () => `${x} units` },
+     * ]);
+     *
+     * // Remove it
+     * unwatch("x");
+     * ```
+     *
+     * @since v4000.0
+     */
+    unwatch(label: string): void;
+    /**
+     * Adds a simple watch call to track the mouse's position.
+     *
+     * @param opt The option for watch, including {@link WatchEntry.if `WatchEntry.if()`} and {@link WatchEntry.stay `WatchEntry.stay`}.
+     * @param label The label as to identify this call. (default: `"mousePos"`)
+     */
+    watchMouse(
+        opt?: WatchOpt & Pick<WatchEntry, "if" | "stay">,
+        label?: string,
+    ): WatchController;
+    /**
+     * Adds a watch call related to an obj. Can be used to track one of its comps or properties.
+     *
+     * @param obj The game object to use when tracking.
+     * @param source Can be either a prop, an array of props, a prop option, a comp option, or an array of all of them.
+     * @param opt Can be used to order them or add styles to it.
+     *
+     * @example
+     * ```js
+     * const bean = ctx.add([...]);
+     *
+     * // Track its "speed" prop.
+     * watchObj(bean, "speed")
+     *
+     * // Track multiple props.
+     * watchobj(bean, ["speed", "velocity"]);
+     *
+     * // Format the props.
+     * watchObj(bean, [
+     *      { prop: "speed", label: "bean's speed", formatValue: (v) => `${v.toFixed(2)} px/s` },
+     *      { prop: "velocity", label: "veloCITY", formatValue: (v) => `(${v.x}x, ${v.y}y)` }
+     * ]);
+     *
+     * // Track a component.
+     * watchObj(bean, [
+     *      { comp: "rotate" }, // Will use the component's inspect() function.
+     * ])
+     *
+     * // Calling this will destroy all of the entries
+     * bean.destroy()
+     * ```
+     *
+     * @since v4000.0
+     * @returns A {@link WatchController `WatchController`}
+     */
+    watchObj<T extends GameObj>(
+        obj: T,
+        source?:
+            | (NonCallableKeys<T> | WatchObjEntryParams<T>)
+            | (NonCallableKeys<T> | WatchObjEntryParams<T>)[],
+        opt?: WatchOpt,
+    ): WatchController;
 }
 
 export const createDebug = (
@@ -243,6 +363,7 @@ export const createDebug = (
                 binding,
             );
         },
+        ...createWatchFunctions(),
     } satisfies Debug;
 
     return debug;

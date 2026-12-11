@@ -1,9 +1,10 @@
 import { DBG_FONT, LOG_TIME } from "../../constants/general";
+import type { WatchEntry } from "../../debug/watch";
 import { isPaused } from "../../ecs/entity/utils";
 import { rgb } from "../../math/color";
 import { vec2, wave } from "../../math/math";
 import { _k } from "../../shared";
-import { formatText } from "../formatText";
+import { compileStyledText, formatText } from "../formatText";
 import {
     height,
     multTranslate,
@@ -16,6 +17,7 @@ import { drawCircle } from "./drawCircle";
 import { drawFormattedText } from "./drawFormattedText";
 import { drawInspectText } from "./drawInspectText";
 import { drawRect } from "./drawRect";
+import type { TextStyles } from "./drawText";
 import { drawTriangle } from "./drawTriangle";
 import { drawUnscaled } from "./drawUnscaled";
 
@@ -79,8 +81,8 @@ Batches: ${batches}`,
         drawUnscaled(() => {
             // top right corner
             pushTransform();
-            multTranslate(width(), 0);
-            multTranslate(-8, 8);
+            multTranslate(width(), height());
+            multTranslate(-8, -8);
 
             const size = 32;
 
@@ -88,7 +90,7 @@ Batches: ${batches}`,
             drawRect({
                 width: size,
                 height: size,
-                anchor: "topright",
+                anchor: "botright",
                 color: rgb(0, 0, 0),
                 opacity: 0.8,
                 radius: 4,
@@ -101,7 +103,7 @@ Batches: ${batches}`,
                     width: 4,
                     height: size * 0.6,
                     anchor: "center",
-                    pos: vec2(-size / 3 * i, size * 0.5),
+                    pos: vec2(-size / 3 * i, -size * 0.5),
                     color: rgb(255, 255, 255),
                     radius: 2,
                     fixed: true,
@@ -117,7 +119,7 @@ Batches: ${batches}`,
             // bottom right corner
             pushTransform();
             multTranslate(width(), height());
-            multTranslate(-8, -8);
+            multTranslate(_k.debug.paused ? -48 : -8, -8);
 
             const pad = 8;
 
@@ -239,6 +241,72 @@ Batches: ${batches}`,
             drawFormattedText(ftext);
             popTransform();
         });
+    }
+
+    // draw watches
+    const flatWatchData = _k.debug.getWatchData();
+    if (_k.debug.inspect && flatWatchData.entries.length > 0) {
+        let styles: TextStyles = flatWatchData.styles;
+        const entries = flatWatchData.entries.filter((entry) =>
+            !entry.if || entry.if()
+        );
+        const minGap = 4;
+
+        // length of a string without its style tags
+        const len = (s: string) => compileStyledText(s).text.length;
+
+        const maxNameLength = entries.reduce(
+            (max: number, entry) => {
+                if (entry.label === undefined || entry.value === undefined) {
+                    return max;
+                }
+                return Math.max(max, len(entry.label as string));
+            },
+            0,
+        );
+
+        const width = entries.reduce((max: number, entry: WatchEntry) => {
+            const label = typeof entry.label === "function"
+                ? entry.label()
+                : entry.label;
+            const value = entry.value ? String(entry.value()) : undefined;
+            const l = label !== undefined && value !== undefined
+                ? maxNameLength + 1 + minGap + len(value)
+                // if there's only one of them, check its length
+                : len(label ?? value ?? "");
+            return Math.max(max, l);
+        }, 0);
+
+        const text = entries
+            .map((entry: WatchEntry) => {
+                const value = entry.value ? entry.value() : undefined;
+
+                // if there's only value, draw centered
+                if (entry.label == undefined && value) {
+                    const pad = Math.max(
+                        0,
+                        Math.floor((width - len(value)) / 2),
+                    );
+                    return " ".repeat(pad) + value;
+                }
+                // if there's only label, draw left aligned
+                else if (typeof entry.label == "function") {
+                    return `${entry.label()}`;
+                }
+
+                // if there's label and value, just draw regularly
+                const spaces = " ".repeat(
+                    (maxNameLength + minGap) - len(entry.label),
+                );
+                return `${entry.label}:${spaces}${value}`;
+            })
+            .join("\n");
+
+        drawInspectText(
+            vec2(_k.gfx.width - 8, 8),
+            text,
+            styles,
+        );
     }
 }
 
