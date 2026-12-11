@@ -90,7 +90,7 @@ So your change should look like:
       return myComp(Vec2.deserialize(data.p))
   });
   ```
-- Added `debug.watch()`, `debug.quickWatch()` and several other watcher functions for the debug watch panel on the top-right part of the screen for easier debugging (#1220) - @amyspark-ng
+- Added `debug.watch()`, `debug.watchObj()` and several other watcher functions for the debug watch panel on the top-right part of the screen for easier debugging (#1220) - @amyspark-ng
 
 ### Changed
 
