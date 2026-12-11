@@ -247,7 +247,6 @@ Batches: ${batches}`,
     const flatWatchData = _k.debug.getWatchData();
     if (flatWatchData.entries.length > 0) {
         let styles: TextStyles = flatWatchData.styles;
-        console.log(styles);
         const entries = flatWatchData.entries.filter((entry) =>
             !entry.if || entry.if()
         );
@@ -278,7 +277,7 @@ Batches: ${batches}`,
             .map((entry: WatchEntry) => {
                 const value = entry.value();
 
-                // if there's only one of them, draw centered
+                // if there's only value, draw centered
                 if (entry.label == undefined) {
                     const pad = Math.max(
                         0,

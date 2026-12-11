@@ -36,10 +36,6 @@ c.add({ label: "two", value: () => "2" }); // two lines
 c.remove("one"); // only "two" remains
 c.cancel(); // removes everything, comment line by line to make sure that they all work individually
 
-// watchMouse
-debug.watchMouse();
-// debug.unwatch("mousePos");
-
 // styles
 debug.watch("styles", "[wavy]look at me go[/wavy]", {
     styles: {
@@ -63,3 +59,7 @@ debug.watch("styles2", {
         "red": { color: RED },
     },
 });
+
+// watchMouse
+debug.watchMouse();
+// debug.unwatch("mousePos");

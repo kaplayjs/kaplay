@@ -1,8 +1,9 @@
 import type { TextStyles } from "../gfx/draw/drawText";
 import { _k } from "../shared";
+import type { GameObj } from "../types";
 
 /**
- * An entry in a watch
+ * An entry in the debugger watch window.
  * @group Debug
  * @since v4000.0
  */
@@ -59,31 +60,6 @@ let watchData: { entries: WatchEntry[]; styles: TextStyles } = {
 let dirty = false;
 
 /**
- * Multiple params to add an entry as a simple watch to the watch debugger.
- *
- * @group Debug
- * @since v4000.0
- */
-export type WatchEntryParams = {
-    /**
-     * The name and identifier of this call.
-     */
-    label: string;
-    /**
-     * Whether it should stay through scenes.
-     */
-    stay?: boolean;
-    /**
-     * The function that returns the value that is being tracked.
-     */
-    value: () => string;
-    /**
-     * The function that returns whether the entry should be displayed or not.
-     */
-    if?: () => boolean;
-};
-
-/**
  * The object that controls an existing watch call.
  *
  * @group Debug
@@ -108,11 +84,11 @@ export interface WatchController {
 
 function watch(
     label: string,
-    source: string | (() => string) | WatchEntryParams | WatchEntryParams[],
+    source: string | (() => string) | WatchEntry | WatchEntry[],
     opt?: WatchOpt,
 ): WatchController {
     // first checks params and turns them into array if necessary
-    let entries = [] as WatchEntryParams[];
+    let entries = [] as WatchEntry[];
 
     // only drawing text
     if (typeof source == "string") {
@@ -174,7 +150,7 @@ function unwatch(label: string) {
 }
 
 function watchMouse(
-    opt?: WatchOpt & Pick<WatchEntryParams, "if" | "stay">,
+    opt?: WatchOpt & Pick<WatchEntry, "if" | "stay">,
     label: string = "mousePos",
 ) {
     return watch(label, {
@@ -183,6 +159,168 @@ function watchMouse(
         stay: opt?.stay ?? undefined,
         if: opt?.if ?? undefined,
     }, opt);
+}
+
+type NonCallableKeys<T> = {
+    [K in keyof T]: T[K] extends (...args: any[]) => any ? never : K;
+}[keyof T];
+
+type PropOption<T extends GameObj> = {
+    comp?: never;
+    prop: NonCallableKeys<T>;
+    label?: string;
+    formatValue?: (v: any) => string;
+    if?: WatchEntry["if"];
+    stay?: WatchEntry["stay"];
+};
+
+type CompOption = {
+    prop?: never;
+    comp: string;
+    if?: WatchEntry["if"];
+    stay?: WatchEntry["stay"];
+};
+
+type WatchObjEntryParams<T extends GameObj> = PropOption<T> | CompOption;
+
+// object -> (entry id -> the call that holds that entry)
+const objCalls = new WeakMap<GameObj, Map<string, WatchCall>>();
+
+// converts any type of entry to watchEntry (also includes id to know how to store in objectCalls)
+function toWatchEntry(obj: GameObj, entry: any): WatchEntry & { id: string } {
+    // if it's string (prop)
+    if (typeof entry === "string") entry = { prop: entry };
+
+    // if is comp option
+    if (entry.comp !== undefined) {
+        const id = entry.comp as string;
+        const inspectFunction = obj.c(id)?.inspect;
+        return {
+            id: "comp:" + id,
+            label: undefined as any,
+            // @ts-ignore
+            value: inspectFunction ? inspectFunction : () => `No comp:${id}`,
+            if: entry.if,
+        };
+    }
+
+    // if is prop option
+    return {
+        id: "prop:" + entry.prop,
+        label: entry.label ?? entry.prop,
+        value: entry.formatValue
+            ? () => entry.formatValue(obj[entry.prop])
+            : () => obj[entry.prop],
+        if: entry.if,
+    };
+}
+
+const toArray = <E>(e: E | E[]): E[] => (Array.isArray(e) ? e : [e]);
+
+// checks if an object already has an entry with the id somewhere, if it does replaces the entry
+// if not, add it
+function upsertEntry(
+    obj: GameObj,
+    call: WatchCall,
+    entry: WatchEntry & { id: string },
+) {
+    // gets a map of example:
+    // { prop:pos, { entries: [ { prop: "pos" } ] } }
+    let map = objCalls.get(obj);
+    if (!map) objCalls.set(obj, map = new Map());
+
+    // checks the watchcall that has the entry with that prop/comp
+    const ownerCall = map.get(entry.id);
+
+    // that id already exists in some call, replace it with the new entry
+    if (ownerCall) {
+        const idx = ownerCall.entries.findIndex((e: any) => e.id === entry.id);
+        ownerCall.entries[idx] = entry;
+    }
+    // that id is new for this object, add it to the call
+    else {
+        // update the map too, so we know later which calls owns that prop/comp
+        call.entries.push(entry);
+        map.set(entry.id, call);
+    }
+    // something change so it dirties the cache
+    dirty = true;
+}
+
+function watchObj<T extends GameObj>(
+    obj: T,
+    source?:
+        | (NonCallableKeys<T> | WatchObjEntryParams<T>)
+        | (NonCallableKeys<T> | WatchObjEntryParams<T>)[],
+    opt?: WatchOpt,
+) {
+    // creates the call
+    const call: WatchCall = {
+        order: opt?.order ?? nextOrder++,
+        styles: opt?.styles ?? {},
+        entries: [],
+    };
+    calls.push(call);
+
+    // if no source watch every component the object has
+    if (!source) {
+        const list = [...(obj as any)._compStates.keys()].map((id: string) => ({
+            comp: id,
+        }));
+        for (const e of list) {
+            upsertEntry(obj, call, toWatchEntry(obj, e));
+        }
+    }
+    else {
+        // for every entry in source it checks whether it existed or not and updates it
+        for (const e of toArray(source ?? [])) {
+            upsertEntry(obj, call, toWatchEntry(obj, e));
+        }
+    }
+
+    return {
+        add(entries: any[]) {
+            for (const e of toArray(entries)) {
+                upsertEntry(obj, call, toWatchEntry(obj, e));
+            }
+        },
+        remove(entry: any) {
+            // gets the id in entry
+            const id = "prop" in entry
+                ? "prop:" + String(entry.prop)
+                : "comp:" + String(entry.comp);
+
+            // gets the map of this object
+            const map = objCalls.get(obj);
+            if (!map) return;
+
+            // gets the owner call of that entry
+            const owner = map.get(id);
+            if (!owner) return;
+
+            // filters the entry from the call
+            owner.entries = owner.entries.filter((e: any) => e.id !== id);
+            map.delete(id);
+
+            // dirties it so it updates
+            dirty = true;
+        },
+        cancel() {
+            // get the map for this object
+            const map = objCalls.get(obj);
+            // for every entry deletes it from the map
+            for (const e of call.entries as any[]) {
+                if (map?.get(e.id) === call) map.delete(e.id);
+            }
+            // removes everything
+            call.entries = [];
+
+            const i = calls.indexOf(call);
+            if (i >= 0) calls.splice(i, 1);
+            // dirties it so it updates
+            dirty = true;
+        },
+    };
 }
 
 export function createWatchFunctions() {
@@ -204,5 +342,6 @@ export function createWatchFunctions() {
         watch,
         unwatch,
         watchMouse,
+        watchObj,
     };
 }
