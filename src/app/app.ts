@@ -14,6 +14,7 @@ import type {
     Tag,
 } from "../types";
 
+import type { AudioChannel } from "../audio/channel";
 import { DEBUG_SYMBOLS, GP_MAP } from "../constants/general";
 import type { AppEventMap } from "../events/eventMap";
 import { type KEventController, KEventHandler } from "../events/events";
@@ -266,6 +267,7 @@ export const initAppState = (opt: {
         lastWidth: opt.canvas.offsetWidth,
         lastHeight: opt.canvas.offsetHeight,
         events: new KEventHandler<AppEventMap>(),
+        audioChannels: new Map<string, AudioChannel>(),
     };
 };
 

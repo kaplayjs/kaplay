@@ -16,7 +16,9 @@ import type {
     SpriteData,
 } from "../assets/sprite";
 import type { SpriteAtlasData } from "../assets/spriteAtlas";
-import type { AudioPlay, AudioPlayOpt } from "../audio/play";
+import type { AudioChannel, AudioChannelOpt } from "../audio/channel";
+import type { SoundPlay, SoundPlayOpt } from "../audio/play";
+import type { MusicPlay, MusicPlayOpt } from "../audio/playMusic";
 import type { Debug } from "../debug/debug";
 import type { Recording } from "../debug/record";
 import type { BlendComp } from "../ecs/components/draw/blend";
@@ -5174,32 +5176,53 @@ export interface KAPLAYCtx {
      * @example
      * ```js
      * // play a one off sound
-     * play("wooosh")
+     * const wooosh = play("wooosh")
      *
-     * // play a looping soundtrack (check out AudioPlayOpt for more options)
-     * const music = play("OverworldlyFoe", {
-     *     volume: 0.8,
-     *     loop: true
-     * })
-     *
-     * // using the handle to control (check out AudioPlay for more controls / info)
-     * music.paused = true
-     * music.speed = 1.2
+     * // using the handle to control (check out SoundPlay for more controls / info)
+     * wooosh.paused = true
+     * wooosh.speed = 1.2
+     * wooosh.detune = 50
      * ```
      *
      * @returns A control handle.
      * @since v2000.0
      * @group Audio
      */
-    play(
+    playSound(
         src:
             | string
             | SoundData
             | Asset<SoundData>
             | MusicData
             | Asset<MusicData>,
-        options?: AudioPlayOpt,
-    ): AudioPlay;
+        options?: SoundPlayOpt,
+    ): SoundPlay;
+    /**
+     * Play a piece of music loaded with {@link loadMusic} and {@link getVolume}.
+     *
+     * The song is streamed so it won't block loading. Use this for big audio files like background music.
+     *
+     * @example
+     * ```js
+     * // play a looping soundtrack (check out MusicPlayOpt for more options)
+     * const music = play("OverworldlyFoe", {
+     *     volume: 0.8,
+     *     loop: true
+     * })
+     *
+     * // using the handle to control (check out MusicPlay for more controls / info)
+     * music.paused = true
+     * music.speed = 1.2
+     * ```
+     *
+     * @returns A control handle.
+     * @since v4000.0
+     * @group Audio
+     */
+    playMusic(
+        src: string,
+        options?: MusicPlayOpt,
+    ): MusicPlay;
     /**
      * Yep. Plays a burp sound.
      *
@@ -5207,7 +5230,7 @@ export interface KAPLAYCtx {
      * @since v2000.0
      * @group Audio
      */
-    burp(options?: AudioPlayOpt): AudioPlay;
+    burp(options?: SoundPlayOpt): SoundPlay;
     /**
      * Set the global volume.
      *
@@ -5253,6 +5276,49 @@ export interface KAPLAYCtx {
      * @group Audio
      */
     audioCtx: AudioContext;
+    /**
+     * Create a new parent audio channel routed through the master bus.
+     *
+     * @param name The name of this channel
+     * @param opt Options to create the channel.
+     *
+     * @example
+     * ```js
+     * const sfx = createChannel("sfx", { volume: 0.8 });
+     * sfx.play("explosion");
+     * sfx.play("walking");
+     *
+     * // this will affect both sounds because they're added to the SFX channel
+     * sfx.volume = 0.5;
+     * sfx.mute = true;
+     *
+     * // this will pause all sounds that are on the channel
+     * sfx.paused = true;
+     *
+     * const hitSound = sfx.play("hit"); // this will be paused too at start
+     * hitSound.paused = false; // if it's unpaused after, now you're handling it
+     * ```
+     *
+     * @since v4000.0
+     * @group Audio
+     * @returns An {@link AudioChannel `AudioChannel`}.
+     */
+    createChannel(name: string, opt?: AudioChannelOpt): AudioChannel;
+    /**
+     * Get an existing audio channel using its name.
+     *
+     * If it's a children, it will use this format:
+     * ```js
+     * channel.parent.name + "/" + channel.name
+     * ```
+     * @example
+     * ```js
+     * const sfx = createChannel("sfx");
+     * const beanChannel = sfx.createChannel("bean");
+     * debug.log(bean.name); // "sfx/bean"
+     * ```
+     */
+    getAudioChannel(name: string): AudioChannel | undefined;
     /**
      * Set the random generator to use
      *
