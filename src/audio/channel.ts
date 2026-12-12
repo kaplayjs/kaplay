@@ -116,6 +116,10 @@ export type AudioChannel = {
      * @param channel The new parent.
      */
     setParent(channel: AudioChannel): void;
+    /**
+     * Destroy the channel, get rid of all its audios and free its name.
+     */
+    destroy(): void;
 };
 
 /**
@@ -357,6 +361,13 @@ export function createChannel(
                 connectTo: gainNode,
             });
             const sound = wrapPausedProp(baseAudio);
+            // modify play so if the channel is paused play() doesn't override it
+            Object.defineProperty(sound, "play", {
+                value() {
+                    if (sound.paused) sound.paused = false;
+                },
+            });
+
             if (wasPausedByChannel) audiosPausedByChannel.add(sound);
             audios.add(sound);
 
@@ -365,12 +376,7 @@ export function createChannel(
                 audiosPausedByChannel.delete(sound);
             });
 
-            return {
-                ...sound,
-                play() {
-                    if (!sound.paused) sound.paused = false;
-                },
-            };
+            return sound;
         },
 
         playMusic(url: string, opt: MusicPlayOpt = {}) {
@@ -381,6 +387,13 @@ export function createChannel(
                 connectTo: gainNode,
             });
             const music = wrapPausedProp(baseMusic);
+            // modify play so if the channel is paused play() doesn't override it
+            Object.defineProperty(music, "play", {
+                value() {
+                    if (music.paused) music.paused = false;
+                },
+            });
+
             if (wasPausedByChannel) audiosPausedByChannel.add(music);
             audios.add(music);
 
@@ -389,12 +402,7 @@ export function createChannel(
                 audiosPausedByChannel.delete(music);
             });
 
-            return {
-                ...music,
-                play() {
-                    if (!music.paused) music.paused = false;
-                },
-            };
+            return music;
         },
 
         fadeTo(newVolume: number, duration = 0.5) {
@@ -430,9 +438,31 @@ export function createChannel(
             audios.clear();
             audiosPausedByChannel.clear();
         },
+
+        destroy() {
+            channel.clearAll();
+            gainNode.disconnect();
+            children.forEach((child) => child.destroy()); // propages to grand children
+            if (!opt.parent) _k.app.state.audioChannels.delete(channel.name);
+        },
     } as AudioChannel;
 
+    // change the name
     if (opt.parent) assignParent(channel, opt.parent);
 
+    // check if that name already exists
+    if (_k.app.state.audioChannels.has(channel.name)) {
+        throw new Error(
+            `Audio channel: ${channel.name} already exists. Destroy it or use a different name.`,
+        );
+    }
+
+    // if no errors, can add it here
+    _k.app.state.audioChannels.set(channel.name, channel);
+
     return channel;
+}
+
+export function getAudioChannel(name: string) {
+    return _k.app.state.audioChannels.get(name);
 }

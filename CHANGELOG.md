@@ -53,7 +53,7 @@ So your change should look like:
 - Changed `new RNG()` and `setRNG()` to use config object `RNGConfig` instead of the string/custom rng parameter (#1097) - @Stanko
 - Removed `KAPLAYOpt.debugKey`, use `KAPLAYOpt.debugButtons` now instead (#1136) - @amyspark-ng
 - Renamed `play()` to `playSound()` (#1215) - @amyspark-ng
-- Made it so `playSound()` (previously `play()`) now only plays audio loaded by `loadSound` (#1215) - @amyspark-ng
+- Made it so `playSound()` (previously `play()`) now only plays audio loaded by `loadSound()` (#1215) - @amyspark-ng
 
 ### Added
 
@@ -92,10 +92,10 @@ So your change should look like:
       return myComp(Vec2.deserialize(data.p))
   });
   ```
+- Added `MusicPlay.preservesPitch` (#1215) - @amyspark-ng
 - Added `playMusic()` for exclusively playing audio loaded by `loadMusic()` (#1215) - @amyspark-ng
 - Added `createChannel` for creating `AudioChannel`s. A wait to group multiple audios together (#1215) - @amyspark-ng
-- Added `SoundPlay.muted` (#1215) - @amyspark-ng
-- Added `MusicPlay.preservesPitch` (#1215) - @amyspark-ng
+- Added `getAudioChannel() to get an existing channel` (#1215) - @amyspark-ng
 
 ### Changed
 

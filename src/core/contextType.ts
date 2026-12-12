@@ -5305,6 +5305,21 @@ export interface KAPLAYCtx {
      */
     createChannel(name: string, opt?: AudioChannelOpt): AudioChannel;
     /**
+     * Get an existing audio channel using its name.
+     *
+     * If it's a children, it will use this format:
+     * ```js
+     * channel.parent.name + "/" + channel.name
+     * ```
+     * @example
+     * ```js
+     * const sfx = createChannel("sfx");
+     * const beanChannel = sfx.createChannel("bean");
+     * debug.log(bean.name); // "sfx/bean"
+     * ```
+     */
+    getAudioChannel(name: string): AudioChannel | undefined;
+    /**
      * Set the random generator to use
      *
      * @param config - configuration for the rng

@@ -29,7 +29,7 @@ import { getSprite, loadBean, loadSprite, SpriteData } from "../assets/sprite";
 import { loadSpriteAtlas } from "../assets/spriteAtlas";
 import { rootURL } from "../assets/utils";
 import { burp } from "../audio/burp";
-import { createChannel } from "../audio/channel";
+import { createChannel, getAudioChannel } from "../audio/channel";
 import { playSound } from "../audio/play";
 import { playMusic } from "../audio/playMusic";
 import { getVolume, setVolume, volume } from "../audio/volume";
@@ -532,6 +532,7 @@ export const createContext = (
         burp,
         audioCtx: audio.ctx,
         createChannel,
+        getAudioChannel,
         // math
         Line,
         Rect,
