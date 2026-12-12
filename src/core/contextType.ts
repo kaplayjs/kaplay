@@ -5291,13 +5291,19 @@ export interface KAPLAYCtx {
      * // this will affect both sounds because they're added to the SFX channel
      * sfx.volume = 0.5;
      * sfx.mute = true;
+     *
+     * // this will pause all sounds that are on the channel
+     * sfx.paused = true;
+     *
+     * const hitSound = sfx.play("hit"); // this will be paused too at start
+     * hitSound.paused = false; // if it's unpaused after, now you're handling it
      * ```
      *
      * @since v4000.0
      * @group Audio
      * @returns An {@link AudioChannel `AudioChannel`}.
      */
-    createChannel(name: string, opt: AudioChannelOpt): AudioChannel;
+    createChannel(name: string, opt?: AudioChannelOpt): AudioChannel;
     /**
      * Set the random generator to use
      *

@@ -4,6 +4,8 @@ loadSound("bean_voice", "/sounds/bean_voice.wav");
 loadSound("mark_voice", "/sounds/mark_voice.wav");
 loadSound("explode", "sounds/explode.mp3");
 loadSprite("kaboom", "sprites/kaboom.png");
+loadSprite("portal", "sprites/portal.png");
+loadSprite("mark", "sprites/mark.png");
 loadMusic("OtherworldlyFoe", "/sounds/OtherworldlyFoe.mp3");
 
 onLoad(() => {
@@ -133,7 +135,37 @@ onLoad(() => {
         });
     });
 
+    const markChannel = createChannelMixer("mark", sfxChannel, (channel) => {
+        channel.volume = 0.5;
+
+        const mark = add([
+            sprite("mark"),
+            anchor("center"),
+            area(),
+            pos(100 * 5, 175),
+            opacity(),
+        ]);
+
+        mark.onClick(() => {
+            const sound = playSound("mark_voice");
+            channel.addAudio(sound);
+        });
+    });
+
     const musicChannel = createChannelMixer("music", undefined, (channel) => {
-        channel.playMusic("OtherworldlyFoe", { loop: true });
+        const music = channel.playMusic("OtherworldlyFoe", { loop: true });
+        const portal = add([
+            sprite("portal"),
+            anchor("center"),
+            area(),
+            pos(100 * 7, 175),
+            opacity(),
+        ]);
+
+        portal.onClick(() => {
+            music.paused = !music.paused;
+            if (music.paused) portal.opacity = 0.5;
+            else portal.opacity = 1;
+        });
     });
 });

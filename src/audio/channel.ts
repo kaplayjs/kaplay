@@ -11,7 +11,17 @@ import { type MusicPlay, type MusicPlayOpt, playMusic } from "./playMusic";
  */
 export type AudioChannel = {
     /**
-     * Channel name, e.g. "sfx" or "music"
+     * The name of this channel (eg: "sfx" or "music").
+     *
+     * If it's a child the name will be using its parent's too, like this:
+     * `${channel.parent.name}/${channel.name}`
+     *
+     * @example
+     * ```js
+     * const sfx = createChannel("sfx");
+     * const beanChannel = sfx.createChannel("bean");
+     * debug.log(bean.name); // "sfx/bean"
+     * ```
      */
     name: string;
     /**
@@ -27,11 +37,17 @@ export type AudioChannel = {
      */
     muted: boolean;
     /**
+     * Whether the channel is paused.
+     *
+     * All sounds that were paused before or after the change will be handled by you.
+     */
+    paused: boolean;
+    /**
      * The parent of this channel.
      */
     parent?: AudioChannel;
     /**
-     * All the sub-channels that exist on this channel
+     * All the sub-channels that exist on this channel.
      */
     readonly children: AudioChannel[];
     /**
@@ -47,14 +63,6 @@ export type AudioChannel = {
      */
     readonly ctx: AudioContext;
     /**
-     * Pauses all sounds in the channel.
-     */
-    pauseAll(): void;
-    /**
-     * Resumes all sounds in the channel.
-     */
-    resumeAll(): void;
-    /**
      * Adds an audio to this channel.
      * @param audio The audio to add to the channel.
      */
@@ -69,17 +77,13 @@ export type AudioChannel = {
      */
     clearAll(): void;
     /**
-     * Runs `stop()` on all of the audios in this channel. Meaning it will restart and pause all of them.
-     */
-    stopAll(): void;
-    /**
      * Play a sound through this channel. Thin wrapper of {@link playSound `playSound()` } using the same gain node as this channel.
      * @returns A {@link SoundPlay `SoundPlay`}.
      */
     playSound(
         src: string | SoundData,
         opt?: SoundPlayOpt & {
-            /** Wheter the sound should get cleared from the AudioChannel when it ends. */
+            /** Whether the sound should get cleared from the AudioChannel when it ends. */
             clearOnEnd?: boolean;
         },
     ): SoundPlay;
@@ -90,7 +94,7 @@ export type AudioChannel = {
     playMusic(
         src: string,
         opt?: MusicPlayOpt & {
-            /** Wheter the music should get cleared from the AudioChannel when it ends. */
+            /** Whether the music should get cleared from the AudioChannel when it ends. */
             clearOnEnd?: boolean;
         },
     ): MusicPlay;
@@ -121,6 +125,10 @@ export type AudioChannel = {
  * @since v4000.0
  */
 export type AudioChannelOpt = {
+    /**
+     * Whether the channel should start paused.
+     */
+    paused?: boolean;
     /**
      * Whether the channel should start muted.
      */
@@ -161,8 +169,13 @@ function assignParent(child: AudioChannel, parent: AudioChannel) {
         if (p === child) throw new Error("Cycle in audio channel hierarchy");
     }
 
-    // detach from old parent
-    child.parent?.children.splice(child.parent.children.indexOf(child), 1);
+    // @ts-ignore
+    child._resumedByParent();
+
+    if (child.parent) {
+        const i = child.parent.children.indexOf(child);
+        if (i !== -1) child.parent.children.splice(i, 1);
+    }
 
     child.parent = parent;
     parent.children.push(child);
@@ -170,6 +183,9 @@ function assignParent(child: AudioChannel, parent: AudioChannel) {
     // replace the audio connection instead of adding a second one
     child.gainNode.disconnect();
     child.gainNode.connect(parent.gainNode);
+
+    // @ts-ignore
+    if (parent.paused) child._pausedByParent();
 
     updatePaths(child);
 }
@@ -182,14 +198,19 @@ export function createChannel(
     const parentNode = opt.parentNode ?? _k.audio.masterNode;
     const gainNode = ctx.createGain();
     const children = [] as AudioChannel[];
-    gainNode.gain.value = opt.volume ?? 1;
     gainNode.connect(parentNode);
 
     let volume = opt.volume ?? 1;
     let muted = opt.muted ?? false;
+    let paused = opt.paused ?? false;
     gainNode.gain.value = muted ? 0 : volume;
     const audios = new Set<SoundPlay | MusicPlay>();
 
+    let thisPausedByParent = false;
+    let channelChangingSomething = false;
+    const audiosPausedByChannel = new Set<SoundPlay | MusicPlay>();
+
+    // updates the gain node's volume
     const applyGain = (duration = 0) => {
         const now = ctx.currentTime;
         gainNode.gain.cancelScheduledValues(now);
@@ -200,6 +221,63 @@ export function createChannel(
         );
     };
 
+    // runs when this one channel is changing an audio's paused prop
+    const setAudioPaused = (audio: SoundPlay | MusicPlay, v: boolean) => {
+        channelChangingSomething = true;
+        // here will check if channel is the one changing something
+        // will see that the channel is the one changing the audio
+        // so it won't remove it from soundsPausedByChannel
+        audio.paused = v;
+        channelChangingSomething = false;
+    };
+
+    // pauses everything this channel is responsible for (including children)
+    function pauseContents() {
+        for (const audio of audios) {
+            // skips this audio and goes to the next one
+            if (audio.paused) continue;
+
+            setAudioPaused(audio, true);
+            audiosPausedByChannel.add(audio);
+        }
+
+        // @ts-ignore
+        for (const child of children) child._pausedByParent();
+    }
+
+    // resumes only what this channel paused
+    function resumedPausedsByChannel() {
+        for (const audio of [...audiosPausedByChannel]) {
+            setAudioPaused(audio, false);
+        }
+        audiosPausedByChannel.clear();
+        // @ts-ignore
+        for (const child of children) child._resumedByParent();
+    }
+
+    // returns a new audio with the changed prop so it stops being paused by channel
+    function wrapPausedProp<T extends SoundPlay | MusicPlay>(
+        baseAudio: T,
+    ): T {
+        // takes the base audio and creates the wrap
+        const wrapped = Object.create(baseAudio);
+        Object.defineProperty(wrapped, "paused", {
+            get() {
+                return baseAudio.paused;
+            },
+            set(v: boolean) {
+                // if the user is the one changing the audio's paused prop,
+                //  remove it from the audiosPausedByChannel set
+                if (!channelChangingSomething) {
+                    audiosPausedByChannel.delete(wrapped);
+                }
+                baseAudio.paused = v;
+            },
+        });
+
+        return wrapped;
+    }
+
     // have to do it on the gainNode so we don't have to manually work it with every sound
     // this goes to every operation we do regarding channels
     const channel: AudioChannel = {
@@ -207,6 +285,18 @@ export function createChannel(
         node: gainNode,
         parent: undefined,
         children: children,
+
+        get audios() {
+            return audios as ReadonlySet<SoundPlay | MusicPlay>;
+        },
+
+        get gainNode() {
+            return gainNode;
+        },
+
+        get ctx() {
+            return ctx;
+        },
 
         get volume() {
             return volume;
@@ -227,26 +317,84 @@ export function createChannel(
             applyGain();
         },
 
-        get audios() {
-            return audios as ReadonlySet<SoundPlay | MusicPlay>;
+        get paused() {
+            return paused;
         },
 
-        get gainNode() {
-            return gainNode;
+        set paused(v: boolean) {
+            // can't resume a child whose parent is still paused
+            if (!v && channel.parent?.paused) return;
+
+            // the user took over, so the parent loses pause rights, meaning that now is being paused/unpaused by user
+            thisPausedByParent = false;
+            if (v === paused) return;
+
+            paused = v;
+            if (v) pauseContents();
+            else resumedPausedsByChannel();
+        },
+
+        _pausedByParent() {
+            // already paused by choice of user
+            if (paused) return;
+            paused = true;
+            thisPausedByParent = true;
+            pauseContents();
+        },
+        _resumedByParent() {
+            // wasn't paused by parent so don't touch it
+            if (!thisPausedByParent) return;
+            thisPausedByParent = false;
+            paused = false;
+            resumedPausedsByChannel();
         },
 
         playSound(src, opt = {}) {
-            // creates an SoundPlay instance with the gainNode created by the channel
-            const sound = playSound(src, { ...opt, connectTo: gainNode });
+            const wasPausedByChannel = paused && !opt.paused;
+            const baseAudio = playSound(src, {
+                ...opt,
+                paused: opt.paused || paused,
+                connectTo: gainNode,
+            });
+            const sound = wrapPausedProp(baseAudio);
+            if (wasPausedByChannel) audiosPausedByChannel.add(sound);
             audios.add(sound);
-            return sound;
+
+            sound.onEnd(() => {
+                audios.delete(sound);
+                audiosPausedByChannel.delete(sound);
+            });
+
+            return {
+                ...sound,
+                play() {
+                    if (!sound.paused) sound.paused = false;
+                },
+            };
         },
 
         playMusic(url: string, opt: MusicPlayOpt = {}) {
-            // creates an MusicPlay instance with the gainNode created by the channel
-            const music = playMusic(url, { ...opt, connectTo: gainNode });
+            const wasPausedByChannel = paused && !opt.paused;
+            const baseMusic = playMusic(url, {
+                ...opt,
+                paused: opt.paused || paused,
+                connectTo: gainNode,
+            });
+            const music = wrapPausedProp(baseMusic);
+            if (wasPausedByChannel) audiosPausedByChannel.add(music);
             audios.add(music);
-            return music;
+
+            music?.onEnd(() => {
+                audios.delete(music);
+                audiosPausedByChannel.delete(music);
+            });
+
+            return {
+                ...music,
+                play() {
+                    if (!music.paused) music.paused = false;
+                },
+            };
         },
 
         fadeTo(newVolume: number, duration = 0.5) {
@@ -255,11 +403,18 @@ export function createChannel(
         },
 
         addAudio(audio) {
+            audio.connect(gainNode);
             audios.add(audio);
+            // if channel is paused and audio is not, pause it
+            if (paused && !audio.paused) {
+                setAudioPaused(audio, true);
+                audiosPausedByChannel.add(audio);
+            }
         },
 
         clearAudio(audio: SoundPlay | MusicPlay) {
             audios.delete(audio);
+            audiosPausedByChannel.delete(audio);
         },
 
         setParent(parent) {
@@ -268,25 +423,12 @@ export function createChannel(
 
         createChannel(name, opt) {
             const child = createChannel(name, { ...opt, parent: channel });
-            child.parent = channel;
-            children.push(child);
             return child;
         },
 
         clearAll() {
-            for (const audio of [...audios]) audios.delete(audio);
-        },
-
-        stopAll() {
-            for (const audio of [...audios]) audio.stop();
-        },
-
-        pauseAll() {
-            for (const audio of audios) audio.paused = true;
-        },
-
-        resumeAll() {
-            for (const audio of audios) audio.paused = false;
+            audios.clear();
+            audiosPausedByChannel.clear();
         },
     } as AudioChannel;
 
