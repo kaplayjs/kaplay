@@ -2,7 +2,7 @@ import { KEvent, KEventController } from "../events/events";
 import { clamp } from "../math/clamp";
 import { _k } from "../shared";
 
-// TODO: enable setting on load
+// TODO: enable setting on load, make part of SoundData
 /**
  * Music play configurations.
  *

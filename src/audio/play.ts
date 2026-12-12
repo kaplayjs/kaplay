@@ -4,7 +4,7 @@ import { KEvent, type KEventController } from "../events/events";
 import { _k } from "../shared";
 import type { MusicData } from "../types";
 
-// TODO: enable setting on load
+// TODO: enable setting on load, make part of SoundData
 /**
  * Sound play configurations.
  *

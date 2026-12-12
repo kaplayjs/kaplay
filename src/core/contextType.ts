@@ -5171,17 +5171,17 @@ export interface KAPLAYCtx {
         waitFirst?: boolean,
     ): TimerController;
     /**
-     * Play a piece of audio.
+     * Play a piece of sound loaded with {@link loadSound `loadSound()`}.
      *
      * @example
      * ```js
      * // play a one off sound
-     * const wooosh = play("wooosh")
+     * const wooosh = playSound("wooosh");
      *
      * // using the handle to control (check out SoundPlay for more controls / info)
-     * wooosh.paused = true
-     * wooosh.speed = 1.2
-     * wooosh.detune = 50
+     * wooosh.paused = true;
+     * wooosh.speed = 1.2;
+     * wooosh.detune = 50;
      * ```
      *
      * @returns A control handle.
@@ -5198,7 +5198,7 @@ export interface KAPLAYCtx {
         options?: SoundPlayOpt,
     ): SoundPlay;
     /**
-     * Play a piece of music loaded with {@link loadMusic} and {@link getVolume}.
+     * Play a piece of music loaded with {@link loadMusic `loadMusic()`}.
      *
      * The song is streamed so it won't block loading. Use this for big audio files like background music.
      *
@@ -5307,15 +5307,20 @@ export interface KAPLAYCtx {
     /**
      * Get an existing audio channel using its name.
      *
-     * If it's a children, it will use this format:
-     * ```js
-     * channel.parent.name + "/" + channel.name
-     * ```
+     * It uses the format "parent/child".
      * @example
      * ```js
      * const sfx = createChannel("sfx");
      * const beanChannel = sfx.createChannel("bean");
      * debug.log(bean.name); // "sfx/bean"
+     * ```
+     * Also works with grandparents:
+     * @example
+     * ```js
+     * const first = createChannel("first");
+     * const second = createChannel("second");
+     * const third = createChannel("third");
+     * debug.log(third.name); // "first/second/third"
      * ```
      */
     getAudioChannel(name: string): AudioChannel | undefined;

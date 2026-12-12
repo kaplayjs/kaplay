@@ -13,8 +13,7 @@ export type AudioChannel = {
     /**
      * The name of this channel (eg: "sfx" or "music").
      *
-     * If it's a child the name will be using its parent's too, like this:
-     * `${channel.parent.name}/${channel.name}`
+     * If it's a child the name will be using its parent's too.
      *
      * @example
      * ```js
@@ -22,10 +21,19 @@ export type AudioChannel = {
      * const beanChannel = sfx.createChannel("bean");
      * debug.log(bean.name); // "sfx/bean"
      * ```
+     *
+     * Also works with grandparents:
+     * @example
+     * ```js
+     * const first = createChannel("first");
+     * const second = createChannel("second");
+     * const third = createChannel("third");
+     * debug.log(third.name); // "first/second/third"
+     * ```
      */
     name: string;
     /**
-     * The AudioNode this channel's sounds are routed through. It's the same as the one passed in {@link `playSound`}
+     * The AudioNode this channel's sounds are routed through. It's the same as the one passed in {@link playSound `playSound()`}
      */
     node: GainNode;
     /**
@@ -107,8 +115,8 @@ export type AudioChannel = {
     fadeTo(newVolume: number, duration: number): void;
     /**
      * Create a sub-channel inside this one, muted and volume of that channel will be routed using the parent's.
-     * @param name The name of the new channel. It will be "parent's name/" and yours after the slash.
-     * @param opt The options
+     * @param name The name of the new channel. It will use the format "parent/child". Also "grandparent/parent/chidl"
+     * @param opt Options for channel
      */
     createChannel(name: string, opt: AudioChannelOpt): AudioChannel;
     /**
@@ -142,7 +150,7 @@ export type AudioChannelOpt = {
      */
     volume?: number;
     /**
-     * Get the underlying browser AudioContext.
+     * Set the underlying browser AudioContext.
      */
     ctx?: AudioContext;
     /*
@@ -371,15 +379,17 @@ export function createChannel(
             if (wasPausedByChannel) audiosPausedByChannel.add(sound);
             audios.add(sound);
 
-            sound.onEnd(() => {
-                audios.delete(sound);
-                audiosPausedByChannel.delete(sound);
-            });
+            if (opt?.clearOnEnd) {
+                sound.onEnd(() => {
+                    audios.delete(sound);
+                    audiosPausedByChannel.delete(sound);
+                });
+            }
 
             return sound;
         },
 
-        playMusic(url: string, opt: MusicPlayOpt = {}) {
+        playMusic(url: string, opt = {}) {
             const wasPausedByChannel = paused && !opt.paused;
             const baseMusic = playMusic(url, {
                 ...opt,
@@ -397,10 +407,12 @@ export function createChannel(
             if (wasPausedByChannel) audiosPausedByChannel.add(music);
             audios.add(music);
 
-            music?.onEnd(() => {
-                audios.delete(music);
-                audiosPausedByChannel.delete(music);
-            });
+            if (opt?.clearOnEnd) {
+                music?.onEnd(() => {
+                    audios.delete(music);
+                    audiosPausedByChannel.delete(music);
+                });
+            }
 
             return music;
         },
@@ -442,8 +454,8 @@ export function createChannel(
         destroy() {
             channel.clearAll();
             gainNode.disconnect();
-            children.forEach((child) => child.destroy()); // propages to grand children
-            if (!opt.parent) _k.app.state.audioChannels.delete(channel.name);
+            children.forEach((child) => child.destroy()); // propagates to grand children
+            _k.app.state.audioChannels.delete(channel.name);
         },
     } as AudioChannel;
 
