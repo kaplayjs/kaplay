@@ -3916,12 +3916,12 @@ export interface KAPLAYCtx {
      * loadMusic("shoot", "/music/bossfight.mp3");
      * ```
      *
-     * @returns The asset data.
+     * @returns The url of the file.
      * @since v3001.0
      * @group Assets
      * @subgroup Audio
      */
-    loadMusic(name: string | null, url: string): void;
+    loadMusic(name: string | null, url: string): string;
     /**
      * Load a font (any format supported by the browser, e.g. ttf, otf, woff).
      *
