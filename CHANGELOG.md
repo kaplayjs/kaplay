@@ -44,6 +44,10 @@ So your change should look like:
 
 ## [unreleased]
 
+### Fixed
+
+- Fixed buttons being released while another bound input on the same device is still held, including mixed keyboard key/code bindings (#1182) - @huyanxius
+
 ## [4000.0.0-alpha.28] - 2026-12-08
 
 ### Breaking Changes
