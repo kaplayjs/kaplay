@@ -1,5 +1,6 @@
 import {
     getSpriteTexture,
+    isTextureFromSprite,
     type SerializedTextureFromSpriteData,
     type TextureFromSprite,
 } from "../../../assets/sprite";
@@ -12,13 +13,13 @@ import type { Texture } from "../../../gfx/gfx";
 import { Color, type SerializedColor } from "../../../math/color";
 import { Polygon } from "../../../math/math";
 import { type SerializedVec2, Vec2 } from "../../../math/Vec2";
+import { _k } from "../../../shared";
 import type {
     Comp,
     GameObj,
     GameObjRenderProps,
     InheritRenderProps,
     RemoveRenderProps,
-    RenderProps,
 } from "../../../types";
 import { nextRenderAreaVersion } from "../physics/area";
 import type { FillComp } from "./fill";
@@ -148,14 +149,10 @@ export function polygon(
             return `polygon: ${this.pts.map(p => `[${p.x},${p.y}]`).join(",")}`;
         },
         serialize(this: GameObj<PolygonComp | FillComp | InheritRenderProps>) {
-            if (
-                this.tex && (
-                    "sprite" in this.tex == false
-                    || "frame" in this.tex == false
-                )
-            ) {
-                throw new Error(
-                    `Unable to serialize polygon component using custom texture. It's only possible using a Texture from an sprite, with getSpriteTexture(spr, frame)`,
+            if (this.tex && !isTextureFromSprite(this.tex)) {
+                // IDEA: Would be interesting add this with debug.warn and add a way to ignore warnds in KAPLAYOpt.warnings.texSerializationWarning: false
+                console.warn(
+                    `Serialization of polygon() texture is only possible using a Texture from a sprite using getSpriteTexture(spr, frame). tex was skipped.`,
                 );
             }
 
@@ -167,10 +164,9 @@ export function polygon(
                 radius: this.radius!,
                 fill: this.fill ?? opt.fill,
                 tex: this.tex
-                    ? {
-                        sprite: this.tex.sprite,
-                        frame: this.tex.frame,
-                    }
+                    ? isTextureFromSprite(this.tex)
+                        ? this.tex.serialize()
+                        : undefined!
                     : undefined!,
                 triangulate: opt.triangulate!,
                 indices: opt.indices!,

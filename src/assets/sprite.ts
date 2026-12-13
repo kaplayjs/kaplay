@@ -261,6 +261,7 @@ export function getSprite(name: string): Asset<SpriteData> | null {
 export interface TextureFromSprite extends Texture {
     sprite: string;
     frame: number;
+    serialize(): { sprite: string; frame: number };
 }
 
 export function getSpriteTexture(
@@ -272,6 +273,9 @@ export function getSpriteTexture(
 
     (texture as TextureFromSprite).sprite = name;
     (texture as TextureFromSprite).frame = frame;
+    (texture as TextureFromSprite).serialize = function() {
+        return { sprite: this.sprite, frame: this.frame };
+    };
 
     return texture as TextureFromSprite;
 }
@@ -286,6 +290,12 @@ export function getSpriteQuad(
 export interface SerializedTextureFromSpriteData {
     sprite: string;
     frame: number;
+}
+
+export function isTextureFromSprite(
+    tex: Texture | TextureFromSprite,
+): tex is TextureFromSprite {
+    return "sprite" in tex == false && "frame" in tex == false;
 }
 
 // load a sprite to asset manager

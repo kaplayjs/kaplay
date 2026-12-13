@@ -1,6 +1,7 @@
 import {
     getSpriteQuad,
     getSpriteTexture,
+    isTextureFromSprite,
     type SerializedTextureFromSpriteData,
     type TextureFromSprite,
 } from "../../../assets/sprite";
@@ -467,10 +468,7 @@ export function particles(popt: ParticlesOpt, eopt: EmitterOpt): ParticlesComp {
             return `count: ${count}/${popt.max}`;
         },
         serialize(this: GameObj<ParticlesComp>) {
-            if (
-                "sprite" in popt.texture == false
-                || "frame" in popt.texture == false
-            ) {
+            if (!isTextureFromSprite(popt.texture)) {
                 throw new Error(
                     `Unable to serialize particles component using custom texture. It's only possible using a Texture from an sprite, with getSpriteTexture(spr, frame)`,
                 );
@@ -487,10 +485,7 @@ export function particles(popt: ParticlesOpt, eopt: EmitterOpt): ParticlesComp {
                 } satisfies Required<SerializedParticlesComp["emitter"]>,
                 particles: {
                     max: popt.max,
-                    texture: {
-                        sprite: popt.texture.sprite,
-                        frame: popt.texture.frame,
-                    },
+                    texture: popt.texture.serialize(),
                     quads: popt.quads?.map((q) => q.serialize())!,
                     acceleration: popt.acceleration
                         ? [
@@ -520,6 +515,7 @@ export function particlesFactory(data: SerializedParticlesComp) {
         data.particles.texture.sprite,
         data.particles.texture.frame,
     );
+
     if (!spriteTexture) {
         throw new Error(
             `Unable to create particles() component from serializated data. Sprite ${data.particles.texture.sprite} is missing.`,
