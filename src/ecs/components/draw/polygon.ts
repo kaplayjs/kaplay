@@ -1,15 +1,49 @@
+import {
+    getSpriteTexture,
+    isTextureFromSprite,
+    type SerializedTextureFromSpriteData,
+    type TextureFromSprite,
+} from "../../../assets/sprite";
 import { getRenderProps } from "../../../game/utils";
 import {
     drawPolygon,
     type DrawPolygonOpt,
 } from "../../../gfx/draw/drawPolygon";
 import type { Texture } from "../../../gfx/gfx";
-import type { Color } from "../../../math/color";
+import { Color, type SerializedColor } from "../../../math/color";
 import { Polygon } from "../../../math/math";
-import { type Vec2 } from "../../../math/Vec2";
-import type { Comp, GameObj } from "../../../types";
+import { type SerializedVec2, Vec2 } from "../../../math/Vec2";
+import { _k } from "../../../shared";
+import type {
+    Comp,
+    GameObj,
+    GameObjRenderProps,
+    InheritRenderProps,
+    RemoveRenderProps,
+} from "../../../types";
 import { nextRenderAreaVersion } from "../physics/area";
 import type { FillComp } from "./fill";
+
+/**
+ * The serialized {@link particles `particles()`} component.
+ *
+ * @group Components
+ * @subgroup Component Serialization
+ */
+export type SerializedPolygonComp =
+    & Omit<
+        RemoveRenderProps<DrawPolygonOpt>,
+        "pts" | "radius" | "colors" | "opacities" | "uv" | "tex" | "offset"
+    >
+    & {
+        pts: SerializedVec2[];
+        radius?: number | number[];
+        colors?: SerializedColor[];
+        opacities?: number[];
+        uv?: SerializedVec2[];
+        offset?: SerializedVec2;
+        tex?: SerializedTextureFromSpriteData;
+    };
 
 /**
  * The {@link polygon `polygon()`} component.
@@ -47,8 +81,9 @@ export interface PolygonComp extends Comp {
      *
      * @since v3001.0
      */
-    tex?: Texture;
+    tex?: Texture | TextureFromSprite;
     renderArea(): Polygon;
+    serialize(): SerializedPolygonComp;
 }
 
 /**
@@ -57,7 +92,7 @@ export interface PolygonComp extends Comp {
  * @group Components
  * @subgroup Component Types
  */
-export type PolygonCompOpt = Omit<DrawPolygonOpt, "pts">;
+export type PolygonCompOpt = Omit<RemoveRenderProps<DrawPolygonOpt>, "pts">;
 
 export function polygon(
     pts: Vec2[],
@@ -76,17 +111,31 @@ export function polygon(
         uv: opt.uv,
         tex: opt.tex,
         radius: opt.radius,
-        draw(this: GameObj<PolygonComp & FillComp>) {
-            drawPolygon(Object.assign(getRenderProps(this), {
-                pts: this.pts,
-                colors: this.colors,
-                opacities: this.opacities,
-                uv: this.uv,
-                tex: this.tex,
-                radius: this.radius,
-                fill: this.fill ?? opt.fill,
-                triangulate: opt.triangulate,
-            }));
+        draw(this: GameObj<PolygonComp | FillComp | InheritRenderProps>) {
+            drawPolygon(
+                {
+                    pts: this.pts,
+                    colors: this.colors!,
+                    opacities: this.opacities!,
+                    uv: this.uv!,
+                    tex: this.tex!,
+                    radius: this.radius!,
+                    fill: this.fill ?? opt.fill,
+                    triangulate: opt.triangulate!,
+                    indices: opt.indices!,
+                    offset: opt.offset!,
+                    ...getRenderProps(this) as Required<GameObjRenderProps>,
+                    // Render Props if we remove them:
+                    // color: this.color!,
+                    // opacity: this.opacity!,
+                    // anchor: this.anchor!,
+                    // outline: this.outline!,
+                    // shader: this.shader!,
+                    // uniform: this.uniform!,
+                    // blend: this.blend!,
+                    // This line is to ensure render props are added here, useful if we remove getRenderProps some day
+                } satisfies Required<GameObjRenderProps<DrawPolygonOpt>>,
+            );
         },
         renderArea(
             this: GameObj<PolygonComp & { _renderAreaVersion: number }>,
@@ -99,5 +148,45 @@ export function polygon(
         inspect() {
             return `polygon: ${this.pts.map(p => `[${p.x},${p.y}]`).join(",")}`;
         },
+        serialize(this: GameObj<PolygonComp | FillComp | InheritRenderProps>) {
+            if (this.tex && !isTextureFromSprite(this.tex)) {
+                // IDEA: Would be interesting add this with debug.warn and add a way to ignore warnds in KAPLAYOpt.warnings.texSerializationWarning: false
+                console.warn(
+                    `Serialization of polygon() texture is only possible using a Texture from a sprite using getSpriteTexture(spr, frame). tex was skipped.`,
+                );
+            }
+
+            return {
+                colors: this.colors?.map((c) => c.serialize())!,
+                pts: this.pts.map((p) => p.serialize())!,
+                uv: this.uv?.map((p) => p.serialize())!,
+                opacities: this.opacities!,
+                radius: this.radius!,
+                fill: this.fill ?? opt.fill,
+                tex: this.tex
+                    ? isTextureFromSprite(this.tex)
+                        ? this.tex.serialize()
+                        : undefined!
+                    : undefined!,
+                triangulate: opt.triangulate!,
+                indices: opt.indices!,
+                offset: opt.offset?.serialize()!,
+                // Type-Safe line for ensuring we're passing all required properties, patching the errors with !
+            } satisfies Required<SerializedPolygonComp>;
+        },
     };
+}
+
+export function polygonFactory(data: SerializedPolygonComp) {
+    return polygon(data.pts.map(p => Vec2.deserialize(p)), {
+        ...data,
+        colors: data.colors
+            ? data.colors.map((c) => Color.deserialize(c))
+            : undefined,
+        uv: data.uv ? data.uv.map((v) => Vec2.deserialize(v)) : undefined,
+        tex: data.tex
+            ? getSpriteTexture(data.tex.sprite, data.tex.frame) ?? undefined
+            : undefined,
+        offset: data.offset ? Vec2.deserialize(data.offset) : undefined,
+    });
 }
