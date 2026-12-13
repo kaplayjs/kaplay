@@ -1,10 +1,19 @@
 import type { BitmapFontData } from "../../../assets/bitmapFont";
 import { DEF_TEXT_SIZE } from "../../../constants/general";
 import { defineReactiveProps, getRenderProps } from "../../../game/utils";
+import { anchorPt } from "../../../gfx/anchor";
 import {
     drawFormattedText,
+    type FormattedChar,
     type FormattedText,
 } from "../../../gfx/draw/drawFormattedText";
+import {
+    beginPicture,
+    drawPicture,
+    endPicture,
+    Picture,
+} from "../../../gfx/draw/drawPicture";
+import { drawRect } from "../../../gfx/draw/drawRect";
 import type {
     CharTransform,
     CharTransformFunc,
@@ -12,7 +21,9 @@ import type {
     TextAlign,
 } from "../../../gfx/draw/drawText";
 import { formatText, transformFormattedText } from "../../../gfx/formatText";
-import { Rect, vec2 } from "../../../math/math";
+import { Color } from "../../../math/color";
+import { Rect, testRectPoint, vec2 } from "../../../math/math";
+import { Vec2 } from "../../../math/Vec2";
 import { _k } from "../../../shared";
 import type { Comp, GameObj, RenderProps } from "../../../types";
 import { nextRenderAreaVersion } from "../physics/area";
@@ -32,6 +43,7 @@ export interface SerializedTextComp {
     lineSpacing?: number;
     letterSpacing?: number;
     indentAll?: boolean;
+    locale?: string;
 }
 
 /**
@@ -81,13 +93,26 @@ export interface TextComp extends Comp {
      */
     letterSpacing: number;
     /**
+     * If true, any (whitespace) indent on the first line of the paragraph
+     * will be copied to all of the lines for those parts that text-wrap.
+     */
+    indentAll: boolean;
+    /**
+     * Locale for text segmentation (e.g., 'hi' for Hindi, 'ar' for Arabic, 'bn' for Bengali).
+     * Helps with proper grapheme cluster detection for complex scripts.
+     * Only used when Intl.Segmenter is available in the browser.
+     *
+     * @since v4000.0
+     */
+    locale: string;
+    /**
      * Transform the pos, scale, rotation or color for each character based on the index or char.
      *
      * @since v2000.1
      */
     textTransform: CharTransform | CharTransformFunc;
     /**
-     * Stylesheet for styled chunks, in the syntax of "this is a [style]text[/style] word".
+     * Stylesheet for styled chunks, using BBCode syntax "this is some [style]different formatting[/style] text".
      *
      * @since v2000.2
      */
@@ -99,11 +124,29 @@ export interface TextComp extends Comp {
     _renderAreaVersion: number;
     /**
      * The text data object after formatting, that contains the
-     * renering info as well as the parse data of the formatting tags.
+     * rendering info as well as the parse data of the formatting tags.
      */
     formattedText(): FormattedText;
 
+    /**
+     * Note: Options `transform` and `styles` are currently not supported.
+     */
     serialize(): SerializedTextComp;
+
+    /**
+     * Given a point (in local coordinates), returns the formatted character
+     * data of the rendered character that the point is over, or null if none
+     * are touched.
+     * You can access the character (string) itself using `obj.pointToChar(...)?.ch`.
+     */
+    pointToChar(point: Vec2): FormattedChar | null;
+
+    /**
+     * Given a point (in local coordinates), returns the index of the rendered
+     * character that the point is over, or -1 if none are touched.
+     * You can also access the character data manually, e.g. `obj.formattedText().chars[index]?.styles`.
+     */
+    pointToCharIndex(point: Vec2): number;
 }
 
 /**
@@ -191,6 +234,8 @@ export function text(t: string, opt: TextCompOpt = {}): TextComp {
         align: opt.align!,
         lineSpacing: opt.lineSpacing!,
         letterSpacing: opt.letterSpacing!,
+        indentAll: opt.indentAll!,
+        locale: opt.locale!,
     };
 
     // dynamic props that update with transform instead, reformat only if _renderProps changed
@@ -198,6 +243,13 @@ export function text(t: string, opt: TextCompOpt = {}): TextComp {
         textStyles: proxifyProp(opt.styles!),
         textTransform: proxifyProp(opt.transform!),
     };
+
+    let _isStyled = opt.transform !== undefined || opt.styles !== undefined;
+    let _inspectCharRects: Picture | null;
+    const _inspectChars = () => (
+        _k.globalOpt.inspectTextChars === true
+        || (_isStyled && _k.globalOpt.inspectTextChars === "styled")
+    );
 
     function update(obj: GameObj<TextComp | any>, reformat?: boolean) {
         const updateType = refreshRenderProps(obj);
@@ -217,8 +269,8 @@ export function text(t: string, opt: TextCompOpt = {}): TextComp {
             lineSpacing: obj.lineSpacing,
             transform: obj.textTransform,
             styles: obj.textStyles,
-            indentAll: opt.indentAll,
-            locale: opt.locale,
+            indentAll: obj.indentAll,
+            locale: obj.locale,
         };
 
         theFormattedText = reformat
@@ -227,6 +279,8 @@ export function text(t: string, opt: TextCompOpt = {}): TextComp {
 
         if (!opt.width) obj.width = theFormattedText.width;
         obj.height = theFormattedText.height;
+
+        if (_k.debug.inspect && _inspectChars()) updateCharInspect();
     }
 
     function refreshRenderProps(obj: GameObj<TextComp | any>): 0 | 1 | 2 {
@@ -274,6 +328,36 @@ export function text(t: string, opt: TextCompOpt = {}): TextComp {
             })
             : value;
     }
+
+    function anchorPoint() {
+        return anchorPt(theFormattedText.opt.anchor ?? "topleft").add(1, 1)
+            .scale(theFormattedText.width, theFormattedText.height).scale(-0.5);
+    }
+
+    function updateCharInspect() {
+        beginPicture(_inspectCharRects ?? new Picture());
+        const p = anchorPoint();
+        const gray = new Color(142, 142, 142);
+        for (const fc of theFormattedText.chars) {
+            const hsl = fc.color.lerp(gray, 0.25).toHSL();
+            drawRect({
+                pos: fc.pos.add(p),
+                width: fc.width * fc.scale.x,
+                height: fc.height * fc.scale.y,
+                fill: false,
+                anchor: "center",
+                outline: {
+                    color: Color.fromHSL(hsl[0], hsl[1], 0.75),
+                    opacity: 0.5,
+                    width: 2,
+                    join: "miter",
+                },
+            });
+        }
+        _inspectCharRects = endPicture();
+    }
+
+    const tempRectForPointTest = new Rect(vec2(), 0, 0);
 
     const obj = {
         id: "text",
@@ -323,6 +407,55 @@ export function text(t: string, opt: TextCompOpt = {}): TextComp {
             drawFormattedText(theFormattedText);
         },
 
+        drawInspect(this: GameObj<TextComp>) {
+            if (!_inspectChars()) return;
+            if (_inspectCharRects) {
+                drawPicture(_inspectCharRects, {});
+            }
+            else {
+                _k.game.root.nextFrame(updateCharInspect);
+            }
+        },
+
+        pointToCharIndex(this: GameObj<TextComp>, point) {
+            const offset = anchorPoint();
+            if (!testRectPoint(this.renderArea(), point.sub(offset))) return -1;
+            const chars = theFormattedText.chars;
+            let minDist = Infinity;
+            let minIndex = -1;
+            for (let i = 0; i < chars.length; i++) {
+                const fc = chars[i];
+                const w = fc.width * fc.scale.x;
+                const h = fc.height * fc.scale.y;
+                Vec2.copy(fc.pos, tempRectForPointTest.pos);
+                Vec2.add(
+                    tempRectForPointTest.pos,
+                    offset,
+                    tempRectForPointTest.pos,
+                );
+                Vec2.addc(
+                    tempRectForPointTest.pos,
+                    -w / 2,
+                    -h / 2,
+                    tempRectForPointTest.pos,
+                );
+                tempRectForPointTest.width = w;
+                tempRectForPointTest.height = h;
+                if (testRectPoint(tempRectForPointTest, point)) {
+                    const dist = Vec2.dist(point, fc.pos);
+                    if (dist < minDist) {
+                        minDist = dist;
+                        minIndex = i;
+                    }
+                }
+            }
+            return minIndex;
+        },
+
+        pointToChar(this: GameObj<TextComp>, point) {
+            return theFormattedText.chars[this.pointToCharIndex(point)] ?? null;
+        },
+
         renderArea() {
             if (!_shape) {
                 _shape = new Rect(vec2(0), _width, _height);
@@ -338,11 +471,12 @@ export function text(t: string, opt: TextCompOpt = {}): TextComp {
                 text: this.text,
                 size: this.textSize,
                 font: typeof this.font === "string" ? this.font : undefined,
-                width: this.width,
+                width: opt.width !== undefined ? this.width : undefined,
                 align: this.align,
                 lineSpacing: this.lineSpacing,
                 letterSpacing: this.letterSpacing,
                 indentAll: opt.indentAll,
+                locale: opt.locale,
             };
         },
     } as TextComp;
@@ -350,6 +484,7 @@ export function text(t: string, opt: TextCompOpt = {}): TextComp {
     // define _props as obj props that call update once with reformat
     defineReactiveProps(obj, _props, {
         set(prop, value) {
+            if (_props[prop] === value) return;
             _props[prop] = value;
             update(this as any as GameObj<TextComp>, true);
         },
@@ -358,6 +493,7 @@ export function text(t: string, opt: TextCompOpt = {}): TextComp {
     // define _proxiedProps as obj props that update with transform only if dynamic
     defineReactiveProps(obj, _proxiedProps, {
         set(prop, value) {
+            if (_proxiedProps[prop] === value) return;
             _proxiedProps[prop] = proxifyProp(value);
             updateDynamic();
         },
@@ -366,6 +502,7 @@ export function text(t: string, opt: TextCompOpt = {}): TextComp {
     _k.k.onLoad(() => {
         // @ts-expect-error
         update(obj, true);
+        _isStyled ||= theFormattedText.chars.some(fc => fc.styles.length);
         return _k.k.cancel();
     });
 
@@ -382,5 +519,6 @@ export function textFactory(data: SerializedTextComp) {
         indentAll: data.indentAll,
         letterSpacing: data.letterSpacing,
         lineSpacing: data.letterSpacing,
+        locale: data.locale,
     });
 }

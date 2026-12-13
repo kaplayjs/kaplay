@@ -1,7 +1,7 @@
 import { DEF_OFFSCREEN_DIS } from "../../../constants/general";
 import type { KEventController } from "../../../events/events";
 import { height, width } from "../../../gfx/stack";
-import { Rect, testRectPoint, vec2 } from "../../../math/math";
+import { Rect, testRectPoint, testRectRect, vec2 } from "../../../math/math";
 import { _k } from "../../../shared";
 import type { Comp, GameObj } from "../../../types";
 import type { RectComp } from "../draw/rect";
@@ -33,6 +33,7 @@ export interface OffScreenComp extends Comp {
      * Register an event that runs when object enters view.
      */
     onEnterScreen(action: () => void): KEventController;
+    serialize(): OffScreenCompOpt;
 }
 
 /**
@@ -110,7 +111,7 @@ export function offscreen(opt: OffScreenCompOpt = {}): OffScreenComp {
                 selfRect.width = this.width;
                 selfRect.height = this.height;
                 selfRect.pos = this.pos;
-                return selfRect.collides(screenRect);
+                return testRectRect(selfRect, screenRect);
             }
             const dist = this.offscreenDistance
                 ? this.offscreenDistance
@@ -130,5 +131,18 @@ export function offscreen(opt: OffScreenCompOpt = {}): OffScreenComp {
             }
             else this.onUpdate(() => check(this));
         },
+        serialize() {
+            const data: OffScreenCompOpt = {};
+            if (opt.hide !== undefined) data.hide = opt.hide;
+            if (opt.pause !== undefined) data.pause = opt.pause;
+            if (opt.unpause !== undefined) data.unpause = opt.unpause;
+            if (opt.destroy !== undefined) data.destroy = opt.destroy;
+            if (opt.distance !== undefined) data.distance = opt.distance;
+            return data;
+        },
     };
+}
+
+export function offscreenFactory(data: OffScreenCompOpt) {
+    return offscreen(data);
 }
