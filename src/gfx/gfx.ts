@@ -263,11 +263,9 @@ export class BatchRenderer {
             this.setBlend(blend);
         }
         const indexOffset = this.rawVertexPos / this.stride;
-        let l = vertices.length;
-        for (let i = 0; i < l; i++) {
-            this.rawVertexBuffer[this.rawVertexPos++] = vertices[i];
-        }
-        l = indices.length;
+        this.rawVertexBuffer.set(vertices, this.rawVertexPos);
+        this.rawVertexPos += vertices.length;
+        const l = indices.length;
         for (let i = 0; i < l; i++) {
             this.rawIndexBuffer[this.rawIndexPos++] = indices[i] + indexOffset;
         }
@@ -292,12 +290,10 @@ export class BatchRenderer {
 
         // Bind vertex data
         this.ctx.pushArrayBuffer(this.glVBuf);
-        //this.rawVertexBuffer.set(this.vqueue);
         gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.rawVertexBuffer, 0, this.rawVertexPos);
 
         // Bind index data
         this.ctx.pushElementArrayBuffer(this.glIBuf);
-        //this.rawIndexBuffer.set(this.iqueue);
         gl.bufferSubData(
             gl.ELEMENT_ARRAY_BUFFER,
             0,

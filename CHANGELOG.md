@@ -107,6 +107,7 @@ So your change should look like:
 - Updated `text()` component and `compileStyledText()` to accept an optional `locale` option and parameter, respectively (#1115) - @mahirhir, @imaginarny
 - Component `follow()` now also accepts a tag or name (of `named()` comp) besides a raw object (#1179) - @imaginarny
 - Exposed useful properties of a few components such as `DoubleJumpComp.jumpsLeft`, `SpriteComp.tiled`, `TextComp.indentAll`, `FakeMouseComp.followMouse` (#1179) - @amyspark-ng, @imaginarny
+- Updated WebGL to WebGl2, removed intermediate buffers.
 
 ### Examples
 
