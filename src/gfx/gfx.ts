@@ -131,15 +131,16 @@ export class BatchRenderer {
 
     glVBuf: WebGLBuffer;
     glIBuf: WebGLBuffer;
-    vqueue: number[] = [];
-    iqueue: number[] = [];
     stride: number;
     maxVertices: number;
     maxIndices: number;
-  rawVertexBuffer: Float32Array;
-  rawIndexBuffer: Uint16Array;
+    rawVertexBuffer: Float32Array;
+    rawVertexPos: number;
+    rawIndexBuffer: Uint16Array;
+    rawIndexPos: number;
 
     vertexFormat: VertexFormat;
+    vertexFormatSize: number;
     numDraws: number = 0;
 
     curPrimitive: GLenum | null = null;
@@ -160,13 +161,17 @@ export class BatchRenderer {
         const gl = ctx.gl;
 
         this.vertexFormat = format;
+        this.vertexFormatSize = format.reduce((sum, f) => sum + f.size, 0);
+
         this.ctx = ctx;
         this.stride = format.reduce((sum, f) => sum + f.size, 0);
         this.maxVertices = maxVertices;
         this.maxIndices = maxIndices;
 
-      this.rawVertexBuffer = new Float32Array(maxVertices * 6);
-      this.rawIndexBuffer = new Uint16Array(maxIndices);
+        this.rawVertexBuffer = new Float32Array(maxVertices * this.vertexFormatSize);
+        this.rawVertexPos = 0;
+        this.rawIndexBuffer = new Uint16Array(maxIndices);
+        this.rawIndexPos = 0;
 
         const glVBuf = gl.createBuffer();
 
@@ -250,21 +255,21 @@ export class BatchRenderer {
                 && !deepEq(this.curUniform, uniform))
             || blend !== this.curBlend
             || fixed !== this.curFixed
-            || this.vqueue.length + vertices.length * this.stride
+            || this.rawVertexPos * this.vertexFormatSize + vertices.length * this.stride
                 > this.maxVertices
-            || this.iqueue.length + indices.length > this.maxIndices
+            || this.rawIndexPos + indices.length > this.maxIndices
         ) {
             this.flush(width, height);
             this.setBlend(blend);
         }
-        const indexOffset = this.vqueue.length / this.stride;
+        const indexOffset = this.rawVertexPos / this.stride;
         let l = vertices.length;
         for (let i = 0; i < l; i++) {
-            this.vqueue.push(vertices[i]);
+            this.rawVertexBuffer[this.rawVertexPos++] = vertices[i];
         }
         l = indices.length;
         for (let i = 0; i < l; i++) {
-            this.iqueue.push(indices[i] + indexOffset);
+            this.rawIndexBuffer[this.rawIndexPos++] = indices[i] + indexOffset;
         }
         this.curPrimitive = primitive;
         this.curShader = shader;
@@ -277,8 +282,8 @@ export class BatchRenderer {
         if (
             !this.curPrimitive
             || !this.curShader
-            || this.vqueue.length === 0
-            || this.iqueue.length === 0
+            || this.rawVertexPos === 0
+            || this.rawIndexPos === 0
         ) {
             return;
         }
@@ -286,17 +291,17 @@ export class BatchRenderer {
         const gl = this.ctx.gl;
 
         // Bind vertex data
-      this.ctx.pushArrayBuffer(this.glVBuf);
-      this.rawVertexBuffer.set(this.vqueue);
-        gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.rawVertexBuffer, 0, this.vqueue.length);
+        this.ctx.pushArrayBuffer(this.glVBuf);
+        //this.rawVertexBuffer.set(this.vqueue);
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.rawVertexBuffer, 0, this.rawVertexPos);
 
         // Bind index data
-      this.ctx.pushElementArrayBuffer(this.glIBuf);
-      this.rawIndexBuffer.set(this.iqueue);
+        this.ctx.pushElementArrayBuffer(this.glIBuf);
+        //this.rawIndexBuffer.set(this.iqueue);
         gl.bufferSubData(
             gl.ELEMENT_ARRAY_BUFFER,
             0,
-            this.rawIndexBuffer, 0, this.iqueue.length,
+            this.rawIndexBuffer, 0, this.rawIndexPos,
         );
 
         // Set vertex format
@@ -324,7 +329,7 @@ export class BatchRenderer {
         // Draw vertex buffer using active indices
         gl.drawElements(
             this.curPrimitive,
-            this.iqueue.length,
+            this.rawIndexPos,
             gl.UNSIGNED_SHORT,
             0,
         );
@@ -338,8 +343,8 @@ export class BatchRenderer {
         this.ctx.popElementArrayBuffer();
 
         // Reset local buffers
-        this.vqueue.length = 0;
-        this.iqueue.length = 0;
+        this.rawVertexPos = 0;
+        this.rawIndexPos = 0;
 
         // Increase draw
         this.numDraws++;
