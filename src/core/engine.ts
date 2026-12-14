@@ -106,7 +106,7 @@ export const createEngine = (gopt: KAPLAYOpt) => {
 
     // TODO: Probably we should move this to initGfx
     const canvasContext = app.canvas
-        .getContext("webgl", {
+        .getContext("webgl2", {
             antialias: true,
             depth: true,
             stencil: true,

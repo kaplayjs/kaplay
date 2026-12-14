@@ -53,7 +53,7 @@ export type AppGfxCtx = {
      */
     screenViewport: Viewport;
     fixed: boolean;
-    gl: WebGLRenderingContext;
+    gl: WebGL2RenderingContext;
     /**
      * Scratch vec2
      */

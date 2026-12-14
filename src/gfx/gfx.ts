@@ -136,6 +136,8 @@ export class BatchRenderer {
     stride: number;
     maxVertices: number;
     maxIndices: number;
+  rawVertexBuffer: Float32Array;
+  rawIndexBuffer: Uint16Array;
 
     vertexFormat: VertexFormat;
     numDraws: number = 0;
@@ -162,6 +164,9 @@ export class BatchRenderer {
         this.stride = format.reduce((sum, f) => sum + f.size, 0);
         this.maxVertices = maxVertices;
         this.maxIndices = maxIndices;
+
+      this.rawVertexBuffer = new Float32Array(maxVertices * 6);
+      this.rawIndexBuffer = new Uint16Array(maxIndices);
 
         const glVBuf = gl.createBuffer();
 
@@ -281,15 +286,17 @@ export class BatchRenderer {
         const gl = this.ctx.gl;
 
         // Bind vertex data
-        this.ctx.pushArrayBuffer(this.glVBuf);
-        gl.bufferSubData(gl.ARRAY_BUFFER, 0, new Float32Array(this.vqueue));
+      this.ctx.pushArrayBuffer(this.glVBuf);
+      this.rawVertexBuffer.set(this.vqueue);
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.rawVertexBuffer, 0, this.vqueue.length);
 
         // Bind index data
-        this.ctx.pushElementArrayBuffer(this.glIBuf);
+      this.ctx.pushElementArrayBuffer(this.glIBuf);
+      this.rawIndexBuffer.set(this.iqueue);
         gl.bufferSubData(
             gl.ELEMENT_ARRAY_BUFFER,
             0,
-            new Uint16Array(this.iqueue),
+            this.rawIndexBuffer, 0, this.iqueue.length,
         );
 
         // Set vertex format
@@ -476,7 +483,7 @@ function genStack<T>(setFunc: (item: T | null) => void) {
     return [push, pop, cur] as const;
 }
 
-export function initGfx(gl: WebGLRenderingContext, opts: KAPLAYOpt = {}) {
+export function initGfx(gl: WebGL2RenderingContext, opts: KAPLAYOpt = {}) {
     const gc: Array<() => void> = [];
 
     function onDestroy(action: () => unknown) {
