@@ -28,6 +28,7 @@ debug.watch("1", { value: () => "second", order: 1 });
 debug.watch("2", { value: () => "third", order: 2 });
 debug.watch("3", { value: () => "first-est", order: -1 });
 
+// TODO: make sure orders work correctly
 // calling first again with no order should bump it at the bottom of the array
 debug.watch("0", { value: () => "updated first" });
 // should get bumped at the end

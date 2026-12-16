@@ -281,8 +281,15 @@ Batches: ${batches}`,
             .map((entry: WatchEntry) => {
                 const value = entry.value ? entry.value() : undefined;
 
+                // it's also not supposed to be undefined, but it will be sometimes
+                // a function is always sent with entry anyways
+                const label = entry.label != undefined
+                    // @ts-ignore
+                    ? entry.label()
+                    : undefined;
+
                 // if there's only value, draw centered
-                if (entry.label == undefined && value) {
+                if (label == undefined && value) {
                     const pad = Math.max(
                         0,
                         Math.floor((width - len(value)) / 2),
@@ -290,15 +297,15 @@ Batches: ${batches}`,
                     return " ".repeat(pad) + value;
                 }
                 // if there's only label, draw left aligned
-                else if (typeof entry.label == "function") {
-                    return `${entry.label()}`;
+                else if (value == undefined && label) {
+                    return `${label}`;
                 }
 
                 // if there's label and value, just draw regularly
                 const spaces = " ".repeat(
-                    (maxNameLength + minGap) - len(entry.label),
+                    (maxNameLength + minGap) - len(label as string),
                 );
-                return `${entry.label}:${spaces}${value}`;
+                return `${label}:${spaces}${value}`;
             })
             .join("\n");
 

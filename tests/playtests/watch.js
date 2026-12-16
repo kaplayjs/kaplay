@@ -3,7 +3,7 @@ debug.inspect = true;
 
 // draw basic, only function
 let x = 0;
-debug.watch("x", () => String(x));
+debug.watch("x", "x", () => String(x));
 onUpdate(() => x++);
 
 // add multiple entries per call
@@ -15,30 +15,36 @@ debug.watch("yandz", [
 ]);
 
 // overwrite pre existing watch
-debug.watch("a", () => "first");
-debug.watch("b", () => "second");
-debug.watch("a", () => "changed");
+debug.watch("a", "a", () => "first");
+debug.watch("b", "b", () => "second");
+debug.watch("a", "c", () => "changed");
 
 // draw centered thing
-debug.watch("sep", "-------------------------------------");
+debug.watch("sep", undefined, "-------------------------------------");
 
 // conditional drawing
 let show = false;
-debug.watch("cond", [{ label: "cond", value: () => "shown", if: () => show }]);
-wait(() => show = true, 2);
+debug.watch("conditional", [{
+    label: "cond",
+    value: "shown",
+    if: () => show,
+}]);
+wait(2, () => {
+    show = true;
+});
 
 // ordering
-debug.watch("late", () => "A");
-debug.watch("early", () => "B", { order: -1 });
+debug.watch("late", "late", () => "A");
+debug.watch("early", "early", () => "B", { order: -1 });
 
 // controller, add and remove entries
-const c = debug.watch("ctl", [{ label: "one", value: () => "1" }]);
+const c = debug.watch("ctl", "ctl", [{ label: "one", value: () => "1" }]);
 c.add({ label: "two", value: () => "2" }); // two lines
 c.remove("one"); // only "two" remains
 c.cancel(); // removes everything, comment line by line to make sure that they all work individually
 
 // styles
-debug.watch("styles", "[wavy]look at me go[/wavy]", {
+debug.watch("styles", undefined, "[wavy]look at me go[/wavy]", {
     styles: {
         "wavy": (idx, ch) => ({
             pos: vec2(0, wave(-4, 4, time() * 6 + idx * 0.5)),

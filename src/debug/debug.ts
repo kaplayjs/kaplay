@@ -182,42 +182,80 @@ export interface Debug {
     /**
      * Adds one or multiple entries to the watch debugger panel to track values.
      *
-     * @param label The initial label or string that identifies this watch call.
-     * @param source The params for your watch, can either be a function that returns the value or one or multiple {@link WatchEntry `WatchEntry`} or a string for plain text.
-     * @param opt Can be used to order them or add styles to it.
+     * @param id The id to identify this watch call.
+     * @param label The "title" of your value, if undefined the value will show up centered in the window.
+     * @param value The value to track, can either be plain string or a function that returns a string.
+     * @param opt Can be used to add styles to it.
+     *
+     * @example
+     *
+     * // Displaying a variable
+     * ```js
+     * let speed = 0
+     * watch("x", "speed", () => speed.toString());
+     * ```
+     * // Displaying plain text, label and value
+     * ```js
+     * watch("x", "why did the chicken cross the road?", "idk");
+     * ```
+     *
+     * // Displaying only value text, will show up centered in the window
+     * ```js
+     * let mov = vec2(100);
+     * watch("beantext", undefined, "------- BEAN -------");
+     * watch("beanmov", "mov", () => mov.toString());
+     * ```
+     * @since v4000.0
+     * @returns A {@link WatchController `WatchController`}
+     */
+    watch(
+        id: string,
+        label: string | undefined,
+        value: string | (() => string),
+        opt?: WatchOpt,
+    ): WatchController<
+        (
+            label: string,
+            value: string | (() => string),
+            opt?: WatchOpt,
+        ) => void
+    >;
+    /**
+     * Adds one or multiple entries to the watch debugger panel to track values.
+     *
+     * @param id The id to identify this watch call.
+     * @param entries One or multiple watch entries.
+     * @param opt Can be used to add styles to it.
      *
      * @example
      * ```js
-     * let x = 0;
-     * watch("x", () => x);
-     * ```
-     * Can also be used like this:
-     * ```js
      * watch("x", { label: "my x", value: () => `${x} units` });
      * ```
-     * Or like this:
+     * Can also be used like this:
      * ```js
      * watch("x", [
      *      { label: "my x", value: () => `${x} units` },
      * ]);
-     * ```
-     * If you wanted to only draw text, you could do this:
-     * ```js
-     * watch("textname", "Look at me go!");
      * ```
      *
      * @since v4000.0
      * @returns A {@link WatchController `WatchController`}
      */
     watch(
-        label: string,
-        source?: string | (() => string) | WatchEntry | WatchEntry[],
+        id: string,
+        entries: WatchEntry | WatchEntry[],
         opt?: WatchOpt,
-    ): WatchController;
+    ): WatchController<
+        (
+            label: string,
+            value: string | (() => string),
+            opt?: WatchOpt,
+        ) => void
+    >;
     /**
      * Completely removes a {@link watch `watch()`} call and all of its entries.
      *
-     * @param label The label that identifies the watch call
+     * @param id The ID that identifies the watch call. Calling again using the same ID will override the previous call.
      *
      * @example
      * ```js
@@ -231,21 +269,30 @@ export interface Debug {
      *
      * @since v4000.0
      */
-    unwatch(label: string): void;
+    unwatch(id: string): void;
     /**
      * Adds a simple watch call to track the mouse's position.
      *
      * @param opt The option for watch, including {@link WatchEntry.if `WatchEntry.if()`} and {@link WatchEntry.stay `WatchEntry.stay`}.
      * @param label The label as to identify this call. (default: `"mousePos"`)
+     *
+     * @since v4000.0
+     * @returns A {@link WatchController `WatchController`}
      */
     watchMouse(
         opt?: WatchOpt & Pick<WatchEntry, "if" | "stay">,
         label?: string,
-    ): WatchController;
+    ): {
+        /**
+         * Cancels the call entirely and removes the entry.
+         */
+        cancel: WatchController["cancel"];
+    };
     /**
      * Adds a watch call related to an obj. Can be used to track one of its comps or properties.
      *
      * @param obj The game object to use when tracking.
+     * @param id The ID that identifies the watch call. Calling again using the same ID will override the previous call.
      * @param source Can be either a prop, an array of props, a prop option, a comp option, or an array of all of them.
      * @param opt Can be used to order them or add styles to it.
      *
@@ -253,20 +300,20 @@ export interface Debug {
      * ```js
      * const bean = ctx.add([...]);
      *
-     * // Track its "speed" prop.
-     * watchObj(bean, "speed")
+     * // Track its "speed" prop. Using id "prop" too
+     * watchObj(bean, "speed", "speed")
      *
      * // Track multiple props.
-     * watchobj(bean, ["speed", "velocity"]);
+     * watchobj(bean, "multiple", ["speed", "velocity"]);
      *
      * // Format the props.
-     * watchObj(bean, [
+     * watchObj(bean, "format", [
      *      { prop: "speed", label: "bean's speed", formatValue: (v) => `${v.toFixed(2)} px/s` },
      *      { prop: "velocity", label: "veloCITY", formatValue: (v) => `(${v.x}x, ${v.y}y)` }
      * ]);
      *
      * // Track a component.
-     * watchObj(bean, [
+     * watchObj(bean, "comp", [
      *      { comp: "rotate" }, // Will use the component's inspect() function.
      * ])
      *
@@ -279,11 +326,44 @@ export interface Debug {
      */
     watchObj<T extends GameObj>(
         obj: T,
+        id: string,
         source?:
             | (NonCallableKeys<T> | WatchObjEntryParams<T>)
             | (NonCallableKeys<T> | WatchObjEntryParams<T>)[],
         opt?: WatchOpt,
-    ): WatchController;
+    ): WatchController<(newSource: typeof source) => void>;
+    /**
+     * Completely removes a {@link watchObj `watchObj()`} call and all of its entries.
+     *
+     * @param obj The game obj the call was made on
+     * @param id The id of the call. If undefined it will remove all of the calls related to the object
+     *
+     * @example
+     * ```js
+     * const bean = add([...]);
+     *
+     * watchObj(bean, "pos", [
+     *      { prop: "pos" label: "bean's pos", value: () => `${bean.pos}` },
+     * ]);
+     *
+     * // Remove it
+     * unwatchObj(obj, "pos");
+     * ```
+     * @example
+     * ```js
+     * const bean = add([...]);
+     *
+     * watchObj(bean, "1", "pos")
+     * watchObj(bean, "2", ["anchor", "angle"])
+     * watchObj(bean, "3", { prop: "pos" label: "bean's pos", value: () => `${bean.pos}` })
+     *
+     * // Remove all of the calls ("1", "2" and "3")
+     * unwatchObj(obj);
+     * ```
+     *
+     * @since v4000.0
+     */
+    unwatchObj(obj: GameObj, id?: string): void;
 }
 
 export const createDebug = (
