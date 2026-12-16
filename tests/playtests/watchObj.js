@@ -21,24 +21,24 @@ scene("1", () => {
 
     // one single prop
     bean.onUpdate(() => bean.move(10, 0));
-    debug.watchObj(bean, "prop", "pos");
+    debug.watchObj(bean, "pos");
 
     // array of props
-    debug.watchObj(bean, "props", ["opacity", "angle"]);
+    debug.watchObj(bean, ["opacity", "angle"]);
 
-    // prop with label and formatValue, overrides the previous pos because it has the same id "prop"
-    debug.watchObj(bean, "prop", {
+    // prop with WatchEntry, label and formatValue, adds even tho "pos" prop is already being watched
+    debug.watchObj(bean, {
         prop: "pos",
         label: "position",
         formatValue: (v) => `(${v.x.toFixed(0)}x, ${v.y.toFixed(0)}y)`,
     });
 
-    // only passing comp, will draw left aligned
-    debug.watchObj(bean, "comp", { comp: "rotate" });
+    // only passing comp, will draw left aligned because it's using the inspect() function as label
+    debug.watchObj(bean, { comp: "rotate" });
 
     // conditional drawing
     // only visible if x = 150
-    debug.watchObj(bean, "conditional", {
+    debug.watchObj(bean, {
         prop: "scale",
         label: "far away",
         formatValue: (v) => `scale ${v.x.toFixed(1)}`,
@@ -47,19 +47,24 @@ scene("1", () => {
 
     // ordering
     // shown first
-    debug.watchObj(bean, "ordering", "hidden", { order: -1 });
+    debug.watchObj(bean, {
+        prop: "hidden",
+        formatValue: () => "showing",
+        label: "ordering",
+        order: -1,
+    });
 
     // controller, add and remove entries
-    const controller = debug.watchObj(bean, "controller", [{
+    const controller = debug.watchObj(bean, [{
         comp: "body",
         id: "body",
     }]);
     controller.add({ prop: "vel", formatValue: (v) => v.toString() });
     controller.remove("body"); // only the vel prop watch shall remain
-    // controller.cancel(); // removes everything, comment line by line to make sure that they all work individually
+    controller.cancel(); // removes everything, comment line by line to make sure that they all work individually
 
     // styles
-    debug.watchObj(bean, "styles", {
+    debug.watchObj(bean, {
         prop: "angle",
         label: "[wavy]spin[/wavy]",
         formatValue: (v) =>
@@ -93,7 +98,7 @@ scene("1", () => {
         body(),
     ]);
 
-    debug.watchObj(ghosty, "ghosty");
+    debug.watchObj(ghosty);
 
     debug.watch(
         "header",
@@ -135,7 +140,7 @@ scene("1", () => {
         "----- BAG -----",
     );
 
-    debug.watchObj(bag, "bagwatch", [
+    debug.watchObj(bag, [
         { prop: "stay", label: "bag's stay", stay: true, order: -1 },
         { prop: "pos", stay: true },
         {
@@ -155,31 +160,3 @@ scene("2", () => {
 });
 
 go("1");
-// const bean = add([
-//     sprite("bean"),
-//     anchor("center"),
-//     pos(center()),
-//     rotate(90),
-// ]);
-
-// debug.watchObj(bean, "call", "anchor");
-// debug.watchObj(bean, "p", "pos");
-// debug.watchObj(bean, "r", [{ comp: "rotate" }, {
-//     prop: "ffefeg",
-//     label: "aaaa",
-//     formatValue: () => `aaa`,
-// }]);
-// debug.watchObj(bean, "other", [{ label: "spritee", prop: "sprite" }]);
-
-// will override r
-// debug.watchObj(bean, "r", [{
-//     label: "overriden",
-//     prop: "angle",
-//     formatValue: (v) => v.toString(),
-// }]);
-
-// // will only remove the "p" call
-// debug.unwatchObj(bean, "p");
-
-// // will remove every single entry
-// debug.unwatchObj(bean);

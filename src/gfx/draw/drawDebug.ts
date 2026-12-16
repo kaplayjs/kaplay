@@ -269,7 +269,7 @@ Batches: ${batches}`,
             const label = typeof entry.label === "function"
                 ? entry.label()
                 : entry.label;
-            const value = entry.value ? String(entry.value()) : undefined;
+            const value = workStringOrFunction(entry.value);
             const l = label !== undefined && value !== undefined
                 ? maxNameLength + 1 + minGap + len(value)
                 // if there's only one of them, check its length
@@ -279,14 +279,11 @@ Batches: ${batches}`,
 
         const text = entries
             .map((entry: WatchEntry) => {
-                const value = entry.value ? entry.value() : undefined;
+                const value = workStringOrFunction(entry.value);
 
                 // it's also not supposed to be undefined, but it will be sometimes
                 // a function is always sent with entry anyways
-                const label = entry.label != undefined
-                    // @ts-ignore
-                    ? entry.label()
-                    : undefined;
+                const label = workStringOrFunction(entry.label);
 
                 // if there's only value, draw centered
                 if (label == undefined && value) {
@@ -364,4 +361,12 @@ function prettyDebug(
         object = outStr;
     }
     return String(object).replaceAll(/(?<!\\)\[/g, "\\[");
+}
+
+// for watch entries
+function workStringOrFunction(
+    source: string | ((v?: unknown) => string) | undefined,
+    v?: unknown,
+): string | undefined {
+    return typeof source === "function" ? source(v) : source;
 }

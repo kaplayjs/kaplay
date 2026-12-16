@@ -12,6 +12,7 @@ import type { NonCallableKeys } from "../utils/types";
 import type { Recording } from "./record";
 import {
     createWatchFunctions,
+    type WatchAddFunc,
     type WatchController,
     type WatchEntry,
     type WatchObjEntryParams,
@@ -180,7 +181,7 @@ export interface Debug {
      */
     getWatchData(): { entries: WatchEntry[]; styles: TextStyles };
     /**
-     * Adds one or multiple entries to the watch debugger panel to track values.
+     * Adds an entry to the watch debugger panel to track values.
      *
      * @param id The id to identify this watch call.
      * @param label The "title" of your value, if undefined the value will show up centered in the window.
@@ -210,16 +211,10 @@ export interface Debug {
      */
     watch(
         id: string,
-        label: string | undefined,
+        label: string | (() => string) | undefined,
         value: string | (() => string),
         opt?: WatchOpt,
-    ): WatchController<
-        (
-            label: string,
-            value: string | (() => string),
-            opt?: WatchOpt,
-        ) => void
-    >;
+    ): WatchController<WatchAddFunc>;
     /**
      * Adds one or multiple entries to the watch debugger panel to track values.
      *
@@ -245,13 +240,7 @@ export interface Debug {
         id: string,
         entries: WatchEntry | WatchEntry[],
         opt?: WatchOpt,
-    ): WatchController<
-        (
-            label: string,
-            value: string | (() => string),
-            opt?: WatchOpt,
-        ) => void
-    >;
+    ): WatchController<WatchAddFunc>;
     /**
      * Completely removes a {@link watch `watch()`} call and all of its entries.
      *
@@ -292,7 +281,6 @@ export interface Debug {
      * Adds a watch call related to an obj. Can be used to track one of its comps or properties.
      *
      * @param obj The game object to use when tracking.
-     * @param id The ID that identifies the watch call. Calling again using the same ID will override the previous call.
      * @param source Can be either a prop, an array of props, a prop option, a comp option, or an array of all of them.
      * @param opt Can be used to order them or add styles to it.
      *
@@ -300,20 +288,20 @@ export interface Debug {
      * ```js
      * const bean = ctx.add([...]);
      *
-     * // Track its "speed" prop. Using id "prop" too
-     * watchObj(bean, "speed", "speed")
+     * // Track its "speed" prop.
+     * watchObj(bean, "speed")
      *
      * // Track multiple props.
-     * watchobj(bean, "multiple", ["speed", "velocity"]);
+     * watchobj(bean, ["speed", "velocity"]);
      *
      * // Format the props.
-     * watchObj(bean, "format", [
+     * watchObj(bean, [
      *      { prop: "speed", label: "bean's speed", formatValue: (v) => `${v.toFixed(2)} px/s` },
      *      { prop: "velocity", label: "veloCITY", formatValue: (v) => `(${v.x}x, ${v.y}y)` }
      * ]);
      *
      * // Track a component.
-     * watchObj(bean, "comp", [
+     * watchObj(bean, [
      *      { comp: "rotate" }, // Will use the component's inspect() function.
      * ])
      *
@@ -326,7 +314,6 @@ export interface Debug {
      */
     watchObj<T extends GameObj>(
         obj: T,
-        id: string,
         source?:
             | (NonCallableKeys<T> | WatchObjEntryParams<T>)
             | (NonCallableKeys<T> | WatchObjEntryParams<T>)[],

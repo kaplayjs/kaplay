@@ -35,13 +35,13 @@ wait(2, () => {
 
 // ordering
 debug.watch("late", "late", () => "A");
-debug.watch("early", "early", () => "B", { order: -1 });
+debug.watch("early", { label: "early", value: () => "B", order: -1 });
 
 // controller, add and remove entries
-const c = debug.watch("ctl", "ctl", [{ label: "one", value: () => "1" }]);
-c.add({ label: "two", value: () => "2" }); // two lines
-c.remove("one"); // only "two" remains
-c.cancel(); // removes everything, comment line by line to make sure that they all work individually
+const controller = debug.watch("ctl", [{ label: "one", value: () => "1" }]);
+controller.add({ label: "two", value: () => "2" }); // two lines
+controller.remove("one"); // only "two" remains
+controller.cancel(); // removes everything, comment line by line to make sure that they all work individually
 
 // styles
 debug.watch("styles", undefined, "[wavy]look at me go[/wavy]", {
