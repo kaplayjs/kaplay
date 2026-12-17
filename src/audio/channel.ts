@@ -449,6 +449,7 @@ export function createChannel(
         clearAll() {
             audios.clear();
             audiosPausedByChannel.clear();
+            for (const audio of audios) audio.stop();
         },
 
         destroy() {
