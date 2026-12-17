@@ -57,6 +57,7 @@ onKeyPress("space", () => {
 
 let childExists = true;
 let rootExists = true;
+let loopingSoundExists = true;
 let time = 0;
 
 const counter = add([
@@ -68,6 +69,7 @@ const counter = add([
 
 onUpdate(() => {
     counter.text = time.toFixed(2);
+    // using onUpdate so time only goes if channel is not paused
     if (!channel.paused) {
         time += dt();
 
@@ -83,6 +85,17 @@ onUpdate(() => {
             const parent = getAudioChannel("game");
             debug.log(parent.name); // should be "game"
             parent.destroy(); // shut up
+            const newChannel = createChannel("new");
+            newChannel.playSound("mark_voice", { loop: true, volume: 0.5 });
+            debug.log("new channel: " + newChannel.name);
+        }
+        else if (time >= 6 && loopingSoundExists) {
+            loopingSoundExists = false;
+            const ch = getAudioChannel("new");
+            const sound = Array.from(ch.audios)[0];
+            ch.clearAll();
+            debug.log("cleared all sounds, now they won't work");
+            sound.paused = false;
         }
     }
 });

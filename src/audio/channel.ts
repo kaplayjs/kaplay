@@ -81,7 +81,8 @@ export type AudioChannel = {
      */
     clearAudio(audio: SoundPlay | MusicPlay): void;
     /**
-     * Removes all of the audios in this channel.
+     * Removes and stops all of the audios in this channel. They won't work afterwards.
+     * Propagates to children, clearing this one will also clear the whole hierarhcy.
      */
     clearAll(): void;
     /**
@@ -447,7 +448,12 @@ export function createChannel(
         },
 
         clearAll() {
-            for (const audio of audios) audio.stop();
+            for (const audio of audios) {
+                audio.stop();
+                // sends it to an empty node so that it won't work
+                audio.connect(ctx.createGain());
+            }
+            for (const child of children) child.clearAll();
             audios.clear();
             audiosPausedByChannel.clear();
         },
