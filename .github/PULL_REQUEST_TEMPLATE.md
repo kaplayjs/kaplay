@@ -13,3 +13,4 @@ Replace this text with an overview describing the changes included in this PR.
 ## Contributor Checks
 
 - [ ] I'm aware of the [contributing guidelines](https://github.com/kaplayjs/kaplay/blob/master/CONTRIBUTING.md).
+- [ ] I have used AI tools for source code generation.

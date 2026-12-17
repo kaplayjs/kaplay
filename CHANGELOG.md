@@ -44,6 +44,14 @@ So your change should look like:
 
 ## [unreleased]
 
+### Added
+
+- Added `AgentCompOpt.turnCost` option to pathfinding logic, allowing you to specify a penalty for direction changes when calculating paths (#989) - @rodeyseijkens
+
+### Examples
+
+- Added a new `pathfinding` example! (#989) - @rodeyseijkens
+
 ## [4000.0.0-alpha.28] - 2026-12-08
 
 ### Breaking Changes
