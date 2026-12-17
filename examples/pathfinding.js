@@ -10,7 +10,7 @@
 
 kaplay({
     scale: 0.5,
-    background: [0, 0, 0],
+    background: [45, 33, 51],
 });
 
 loadSprite("bean", "sprites/bean.png");
@@ -55,7 +55,7 @@ const bean = level.spawn(
     1,
 );
 
-onClick(() => {
+onMousePress(() => {
     const pos = mousePos();
     bean.setTarget(
         vec2(
@@ -77,5 +77,6 @@ onKeyPress("d", () => {
     debug.log(`allowDiagonals set to ${allowDiagonals}`);
 });
 
-add([pos(0, 510), color(WHITE), text(`Press C to toggle "turnCost"`)]);
-add([pos(0, 550), color(WHITE), text(`Press D to toggle "allowDiagonals"`)]);
+add([pos(0, 510), color(WHITE), text("Click a tile to move bean there")]);
+add([pos(0, 550), color(WHITE), text(`Press C to toggle "turnCost"`)]);
+add([pos(0, 590), color(WHITE), text(`Press D to toggle "allowDiagonals"`)]);
