@@ -9,7 +9,7 @@ import {
 } from "../../ecs/entity/GameObjRaw";
 import { exists, isPaused } from "../../ecs/entity/utils";
 import type { GameObj } from "../../types";
-import type { Rect } from "../math";
+import { Polygon, type Rect } from "../math";
 import { calcTransform } from "../various";
 import type { BroadPhaseAlgorithm } from ".";
 
@@ -20,11 +20,56 @@ class SapEdgeHorizontal {
     obj: GameObj<AreaComp>;
     x: number;
     isLeft: boolean;
+    projectionVersion = -1;
+    centerX = 0;
+    centerY = 0;
+    minX = 0;
+    maxX = 0;
+    minY = 0;
+    maxY = 0;
 
     constructor(obj: GameObj<AreaComp>, isLeft: boolean) {
         this.obj = obj;
         this.x = 0;
         this.isLeft = isLeft;
+    }
+
+    project(version: number) {
+        if (this.projectionVersion === version) return;
+        const shape = this.obj.worldArea();
+        if (
+            !(shape instanceof Polygon) || shape.constructor !== Polygon
+            || shape.support !== Polygon.prototype.support
+            || Object.hasOwn(shape, "gjkCenter")
+        ) return;
+        const pts = shape.pts;
+        this.centerX = this.minX = this.maxX = pts[0].x;
+        this.centerY = pts[0].y;
+        this.minY = this.maxY = pts[0].y;
+        for (let i = 1; i < pts.length; i++) {
+            this.minX = Math.min(this.minX, pts[i].x);
+            this.maxX = Math.max(this.maxX, pts[i].x);
+            this.minY = Math.min(this.minY, pts[i].y);
+            this.maxY = Math.max(this.maxY, pts[i].y);
+        }
+        this.projectionVersion = version;
+    }
+
+    // Bound the first GJK support dot product in the same direction
+    // (from the first vertex of A to that of B). Each support vertex
+    // is inside its bounds. Only a strictly negative upper bound can
+    // reject the pair. Zero, including underflow, still goes to GJK.
+    separatedFrom(other: SapEdgeHorizontal, version: number) {
+        if (
+            this.projectionVersion !== version
+            || other.projectionVersion !== version
+        ) return false;
+
+        const dx = other.centerX - this.centerX;
+        const dy = other.centerY - this.centerY;
+        const x = dx < 0 ? this.minX - other.maxX : this.maxX - other.minX;
+        const y = dy < 0 ? this.minY - other.maxY : this.maxY - other.minY;
+        return dx * x + dy * y < 0;
     }
 }
 
@@ -42,7 +87,11 @@ export class SweepAndPruneHorizontal implements BroadPhaseAlgorithm {
             [number, number, number]
         >();
 
-    constructor() {
+    private readonly useGjk: boolean;
+    private projectionVersion = 0;
+
+    constructor(useGjk = false) {
+        this.useGjk = useGjk;
         this.edges = [];
         this.objects = new Map<
             GameObj<AreaComp>,
@@ -144,14 +193,38 @@ export class SweepAndPruneHorizontal implements BroadPhaseAlgorithm {
         pairCb: (obj1: GameObj<AreaComp>, obj2: GameObj<AreaComp>) => void,
     ) {
         const touching = new Set<GameObj<AreaComp>>();
+        this.projectionVersion++;
 
         for (const edge of this.edges) {
             if (edge.isLeft) {
                 if (isValidCollisionObject(edge.obj)) {
                     for (const obj of touching) {
-                        if (isValidCollisionObject(obj)) {
-                            pairCb(obj, edge.obj);
+                        const other = this.useGjk
+                            ? this.objects.get(obj)?.[0]
+                            : undefined;
+                        const version = this.projectionVersion;
+                        if (other?.separatedFrom(edge, version)) continue;
+                        if (!isValidCollisionObject(obj)) continue;
+
+                        // Read live geometry only when GJK would. An early
+                        // read can cache an old transform after a callback.
+                        if (
+                            other && !obj.collisionIgnore.length
+                            && !edge.obj.collisionIgnore.length
+                        ) {
+                            other.project(version);
+                            edge.project(version);
+                            if (other.separatedFrom(edge, version)) continue;
                         }
+
+                        // Only a stock polygon miss is safe to reuse. A
+                        // listener or custom support can move a third body.
+                        const hit: unknown = pairCb(obj, edge.obj);
+                        if (
+                            hit !== false
+                            || other?.projectionVersion !== version
+                            || edge.projectionVersion !== version
+                        ) this.projectionVersion++;
                     }
                 }
                 touching.add(edge.obj);

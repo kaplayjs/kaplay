@@ -26,7 +26,7 @@ export const createCollisionSystem = (
     } = {},
 ) => {
     const broadPhaseIntersection: BroadPhaseAlgorithm = broad === "sap"
-        ? new SweepAndPruneHorizontal()
+        ? new SweepAndPruneHorizontal(narrow === "gjk")
         : broad === "sapv"
         ? new SweepAndPruneVertical()
         : broad === "quadtree"
@@ -77,7 +77,8 @@ export const createCollisionSystem = (
             col2.resolved = col1.resolved;
             other.trigger("collideUpdate", obj, col2);
         }
-        return true;
+        // Horizontal SAP can reuse polygon bounds after a GJK miss.
+        return !!res;
     }
 
     let broadInit = false;
