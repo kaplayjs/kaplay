@@ -14,6 +14,10 @@ kaplay();
 loadBean();
 loadSprite("check_mark", "/sprites/check_mark.png");
 
+const MULFOK_BLACK = Color.fromHex("#1f102a");
+const MULFOK_BLUE = Color.fromHex("#6d80fa");
+const MULFOK_RED = Color.fromHex("#cc425e");
+
 const background = add([
     rect(width(), height()),
     color(135, 62, 132),
@@ -50,7 +54,7 @@ function addCheckbox(
     let check = bg.add([
         rect(50, 50, { radius: 8 }),
         pos(),
-        color(BLACK),
+        color(MULFOK_BLACK),
         anchor("center"),
         scale(),
         area(),
@@ -198,14 +202,14 @@ const beanRedCheckbox = addCheckbox(
 
         // Later a checkbox that determines if bean is blue or not it's added
         // Both of these can't be true, if it's BLUE, turn off that one and turn on this one
-        if (bean.color == BLUE) beanBlueCheckbox.value = false;
+        if (bean.color == MULFOK_BLUE) beanBlueCheckbox.value = false;
 
-        if (value) bean.color = RED;
+        if (value) bean.color = MULFOK_RED;
         else bean.color = WHITE;
     },
 );
 // Grab the check object and color it RED
-beanRedCheckbox.check.color = RED;
+beanRedCheckbox.check.color = MULFOK_RED;
 
 // Create a checkbox that determines if bean is blue or not
 const beanBlueCheckbox = addCheckbox(
@@ -226,13 +230,13 @@ const beanBlueCheckbox = addCheckbox(
 
         // Earlier a checkbox that determined if bean is blue or not was added
         // Both of these can't be true, if it's RED, turn off that one and turn on this one
-        if (bean.color == RED) beanRedCheckbox.value = false;
-        if (value) bean.color = BLUE;
+        if (bean.color == MULFOK_RED) beanRedCheckbox.value = false;
+        if (value) bean.color = MULFOK_BLUE;
         else bean.color = WHITE;
     },
 );
 // Grab the check object and color it BLUE
-beanBlueCheckbox.check.color = BLUE;
+beanBlueCheckbox.check.color = MULFOK_BLUE;
 
 // Create a checkbox that determines if the background is green or not
 const customSpriteCheckbox = addCheckbox(

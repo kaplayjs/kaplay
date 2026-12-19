@@ -20,6 +20,9 @@ loadSound("mark_voice", "sounds/mark_voice.wav");
 // reset cursor to default on frame start for easier cursor management
 onUpdate(() => setCursor("default"));
 
+const MULFOK_BLUE = Color.fromHex("#6d80fa");
+const MULFOK_RED = Color.fromHex("#cc425e");
+
 // Function that adds a slider to the game with a given name, position, initialValue and on change function
 function addSlider(
     name,
@@ -56,7 +59,7 @@ function addSlider(
         scale(1),
         anchor("left"),
         outline(4),
-        color(BLUE),
+        color(MULFOK_BLUE),
         area(),
     ]);
 
@@ -183,9 +186,9 @@ const mark = add([
 ]);
 
 const redness = addSlider("redness", vec2(200, 300), 0, (newValue) => {
-    mark.color = WHITE.lerp(RED, newValue);
+    mark.color = WHITE.lerp(MULFOK_RED, newValue);
 });
-redness.color = RED;
+redness.color = MULFOK_RED;
 
 // Add a slider that defines how magic the text is
 const rainbow = addSlider("rainbow", vec2(200, 400), 1);

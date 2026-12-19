@@ -20,6 +20,7 @@ onUpdate(() => setCursor("default"));
 
 // Function that adds a number stepper to the game with a given initial value, increase and decrease amount, min and max, position, format function and onChange function
 function addNumberStepper(
+    name = "",
     initialValue = 0,
     increase = 1,
     decrease = 1,
@@ -38,7 +39,14 @@ function addNumberStepper(
         scale(1),
         anchor("left"),
         outline(4),
-        color(255, 255, 255),
+        area(),
+    ]);
+
+    const textName = add([
+        text(name),
+        pos(position.add(bg.width + 20, 0)),
+        scale(1),
+        anchor("left"),
         area(),
     ]);
 
@@ -130,12 +138,13 @@ function addNumberStepper(
 // Add a number stepper that determines how big bean will be
 const bean = add([
     sprite("bean"),
-    pos(center()),
+    pos(vec2(650, 100)),
     scale(1),
     anchor("center"),
 ]);
 
 addNumberStepper(
+    "scale",
     1,
     0.1,
     0.1,
@@ -145,5 +154,56 @@ addNumberStepper(
     (val) => val.toFixed(1),
     (val) => {
         bean.scale = vec2(val);
+    },
+);
+
+// Add 3 number steppers to define a color
+const colorSquare = add([
+    rect(100, 100, { radius: 4 }),
+    pos(vec2(650, 300)),
+    color(WHITE),
+    outline(4),
+    anchor("center"),
+]);
+
+addNumberStepper(
+    "red",
+    255,
+    10,
+    10,
+    0,
+    255,
+    vec2(200, 200),
+    (val) => val,
+    (val) => {
+        colorSquare.color.r = val;
+    },
+);
+
+addNumberStepper(
+    "green",
+    255,
+    10,
+    10,
+    0,
+    255,
+    vec2(200, 300),
+    (val) => val,
+    (val) => {
+        colorSquare.color.g = val;
+    },
+);
+
+addNumberStepper(
+    "blue",
+    255,
+    10,
+    10,
+    0,
+    255,
+    vec2(200, 400),
+    (val) => val,
+    (val) => {
+        colorSquare.color.b = val;
     },
 );
