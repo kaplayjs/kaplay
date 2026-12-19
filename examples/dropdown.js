@@ -23,6 +23,7 @@ onUpdate(() => setCursor("default"));
 
 // Function that adds a dropdown to the game with a given set of options, a default value, position, the width, on change function and an optional set of texts to use for the options
 function addDropdown(
+    name = "",
     options = [],
     defaultValue,
     position = vec2(200, 100),
@@ -45,6 +46,16 @@ function addDropdown(
         anchor("left"),
         outline(4),
         color(255, 255, 255),
+        area(),
+    ]);
+
+    const nameText = add([
+        text(name),
+        pos(position.add(bg.width + 10, 0)),
+        scale(1),
+        anchor("left"),
+        outline(4),
+        color(WHITE),
         area(),
     ]);
 
@@ -142,6 +153,7 @@ const kaplayObj = add([
 ]);
 
 addDropdown(
+    "crew",
     ["bean", "mark", "kat", "bag"],
     "bean",
     vec2(200, 50),
@@ -152,6 +164,7 @@ addDropdown(
 );
 
 addDropdown(
+    "color",
     [WHITE, RED, BLUE, GREEN],
     WHITE,
     vec2(200, 350),
