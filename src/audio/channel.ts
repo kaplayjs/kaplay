@@ -46,8 +46,8 @@ export type AudioChannel = {
      * @example
      * ```js
      * const first = createChannel("first");
-     * const second = createChannel("second");
-     * const third = createChannel("third");
+     * const second = first.createChannel("second");
+     * const third = second.createChannel("third");
      * debug.log(third.name); // "first/second/third"
      * ```
      */
