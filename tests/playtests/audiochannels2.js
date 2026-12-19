@@ -104,6 +104,12 @@ onUpdate(() => {
 const root = createChannel("1");
 const second = root.createChannel("2");
 const third = second.createChannel("3");
-debug.log(third.name); // should be "1/2/3"
+debug.log(third.path); // should be "1/2/3"
 const thirdGotten = getAudioChannel("1/2/3"); // should get the same as third
-debug.log(thirdGotten.name); // should be "1/2/3"
+debug.log(thirdGotten.path); // should be "1/2/3"
+thirdGotten.name = "4";
+debug.log(thirdGotten.path); // should be "1/2/4"
+const checkforFour = second.getChannel("4");
+debug.log(checkforFour.name); // should be "4"
+checkforFour.createChannel("5");
+debug.log(second.getChannel("4/5").path); // should be "1/2/4/5"

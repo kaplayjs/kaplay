@@ -12,30 +12,8 @@ import { type MusicPlay, type MusicPlayOpt, playMusic } from "./playMusic";
 export type AudioChannel = {
     /**
      * The name of this channel (eg: "sfx" or "music").
-     *
-     * If it's a child the name will be using its parent's too.
-     *
-     * @example
-     * ```js
-     * const sfx = createChannel("sfx");
-     * const beanChannel = sfx.createChannel("bean");
-     * debug.log(bean.name); // "sfx/bean"
-     * ```
-     *
-     * Also works with grandparents:
-     * @example
-     * ```js
-     * const first = createChannel("first");
-     * const second = createChannel("second");
-     * const third = createChannel("third");
-     * debug.log(third.name); // "first/second/third"
-     * ```
      */
     name: string;
-    /**
-     * The AudioNode this channel's sounds are routed through. It's the same as the one passed in {@link playSound `playSound()`}
-     */
-    node: GainNode;
     /**
      * Volume of audios in the channel. 1.0 means full volume, 0.5 means half volume.
      */
@@ -55,6 +33,26 @@ export type AudioChannel = {
      */
     parent?: AudioChannel;
     /**
+     * If it's a child, it's the path needed to get to this specific child in the tree.
+     *
+     * @example
+     * ```js
+     * const sfx = createChannel("sfx");
+     * const beanChannel = sfx.createChannel("bean");
+     * debug.log(bean.name); // "sfx/bean"
+     * ```
+     *
+     * Also works with grandparents:
+     * @example
+     * ```js
+     * const first = createChannel("first");
+     * const second = createChannel("second");
+     * const third = createChannel("third");
+     * debug.log(third.name); // "first/second/third"
+     * ```
+     */
+    readonly path: string;
+    /**
      * All the sub-channels that exist on this channel.
      */
     readonly children: AudioChannel[];
@@ -66,10 +64,6 @@ export type AudioChannel = {
      * The gain node for that channel.
      */
     readonly gainNode: GainNode;
-    /**
-     * The audio context for that channel.
-     */
-    readonly ctx: AudioContext;
     /**
      * Adds an audio to this channel.
      * @param audio The audio to add to the channel.
@@ -116,10 +110,16 @@ export type AudioChannel = {
     fadeTo(newVolume: number, duration: number): void;
     /**
      * Create a sub-channel inside this one, muted and volume of that channel will be routed using the parent's.
-     * @param name The name of the new channel. It will use the format "parent/child". Also "grandparent/parent/chidl"
+     * @param name The name of the new channel. It will use the format "parent/child". Also "grandparent/parent/child"
      * @param opt Options for channel
      */
     createChannel(name: string, opt: AudioChannelOpt): AudioChannel;
+    /**
+     * Get a sub-channel inside of this one..
+     * @param name The path of the channel. It will use the format "parent/child". Also "grandparent/parent/child"
+     * @param opt Options for channel
+     */
+    getChannel(path: string): AudioChannel | undefined;
     /**
      * Change this channel's parent.
      * @param channel The new parent.
@@ -150,10 +150,6 @@ export type AudioChannelOpt = {
      * Starting volume of channel. 1.0 means full volume, 0.5 means half volume.
      */
     volume?: number;
-    /**
-     * Set the underlying browser AudioContext.
-     */
-    ctx?: AudioContext;
     /*
      * The node the channel is connected to.
      */
@@ -164,18 +160,23 @@ export type AudioChannelOpt = {
     parent?: AudioChannel;
 };
 
-function updatePaths(child: AudioChannel) {
-    child.name = child.parent
-        ? `${child.parent.name}/${child.name}`
-        : child.name;
-    child.children.forEach(updatePaths);
+// makes sure the name is not a path
+const validateName = (n: string) => {
+    if (!n || n.includes("/")) {
+        throw new Error(`Invalid audio channel name "${n}"`);
+    }
+};
+
+// gets the tree of a child
+function collectTree(child: AudioChannel, out: AudioChannel[] = []) {
+    out.push(child);
+    for (const c of child.children) collectTree(c, out);
+    return out;
 }
 
+// assigns the parent of a child
 function assignParent(child: AudioChannel, parent: AudioChannel) {
     if (child === parent) throw new Error("A channel can't be its own parent");
-    if (child.ctx !== parent.ctx) {
-        throw new Error("Channels must share an AudioContext");
-    }
 
     // reject cycles: walk up from the new parent
     for (let p: AudioChannel | undefined = parent; p; p = p.parent) {
@@ -199,20 +200,19 @@ function assignParent(child: AudioChannel, parent: AudioChannel) {
 
     // @ts-ignore
     if (parent.paused) child._pausedByParent();
-
-    updatePaths(child);
 }
 
 export function createChannel(
     name: string,
     opt: AudioChannelOpt = {},
 ): AudioChannel {
-    const ctx = opt.ctx ?? _k.audio.ctx;
     const parentNode = opt.parentNode ?? _k.audio.masterNode;
-    const gainNode = ctx.createGain();
+    const gainNode = _k.audio.ctx.createGain();
     const children = [] as AudioChannel[];
     gainNode.connect(parentNode);
 
+    validateName(name);
+    let channelName = name;
     let volume = opt.volume ?? 1;
     let muted = opt.muted ?? false;
     let paused = opt.paused ?? false;
@@ -225,7 +225,7 @@ export function createChannel(
 
     // updates the gain node's volume
     const applyGain = (duration = 0) => {
-        const now = ctx.currentTime;
+        const now = _k.audio.ctx.currentTime;
         gainNode.gain.cancelScheduledValues(now);
         gainNode.gain.setValueAtTime(gainNode.gain.value, now);
         gainNode.gain.linearRampToValueAtTime(
@@ -294,10 +294,46 @@ export function createChannel(
     // have to do it on the gainNode so we don't have to manually work it with every sound
     // this goes to every operation we do regarding channels
     const channel: AudioChannel = {
-        name: name,
-        node: gainNode,
         parent: undefined,
         children: children,
+        get path(): string {
+            return channel.parent
+                ? `${channel.parent.path}/${channelName}`
+                : channelName;
+        },
+
+        get name() {
+            return channelName;
+        },
+
+        set name(v) {
+            // remove old ref
+            if (v === channelName) return;
+            validateName(v);
+
+            const registry = _k.app.state.audioChannels;
+            const newPath = channel.parent
+                ? `${channel.parent.path}/${v}`
+                : v;
+
+            if (registry.has(newPath)) {
+                throw new Error(`Audio channel "${newPath}" already exists`);
+            }
+
+            const tree = collectTree(channel);
+            // delete all the old keys
+            for (const c of tree) registry.delete(c.path);
+
+            // update the name finally
+            channelName = v;
+
+            // set the new keys
+            for (const c of tree) registry.set(c.path, c);
+        },
+
+        get node() {
+            return gainNode;
+        },
 
         get audios() {
             return audios as ReadonlySet<SoundPlay | MusicPlay>;
@@ -305,10 +341,6 @@ export function createChannel(
 
         get gainNode() {
             return gainNode;
-        },
-
-        get ctx() {
-            return ctx;
         },
 
         get volume() {
@@ -447,11 +479,22 @@ export function createChannel(
             return child;
         },
 
+        getChannel(path) {
+            // get the first and the rest of the path
+            const [first, ...rest] = path.split("/");
+            // look through all of the children if there's a child with the name of the first
+            const child = children.find((c) => c.name === first);
+            // if child was undefined of there is no rest, just return child (either channel or undefined)
+            if (!child || rest.length === 0) return child;
+            // else, look through the rest of the paths in the child
+            return child.getChannel(rest.join("/"));
+        },
+
         clearAll() {
             for (const audio of audios) {
                 audio.stop();
                 // sends it to an empty node so that it won't work
-                audio.connect(ctx.createGain());
+                audio.connect(_k.audio.ctx.createGain());
             }
             for (const child of children) child.clearAll();
             audios.clear();
@@ -477,7 +520,7 @@ export function createChannel(
     }
 
     // if no errors, can add it here
-    _k.app.state.audioChannels.set(channel.name, channel);
+    _k.app.state.audioChannels.set(channel.path, channel);
 
     return channel;
 }
