@@ -21,7 +21,7 @@ loadSprite("bag", "sprites/bag.png");
 // reset cursor to default on frame start for easier cursor management
 onUpdate(() => setCursor("default"));
 
-// Function that adds a dropdown to the game with a given set opf options, a default value, position, the width, on change function and an optional set of texts to use for the options
+// Function that adds a dropdown to the game with a given set of options, a default value, position, the width, on change function and an optional set of texts to use for the options
 function addDropdown(
     options = [],
     defaultValue,
@@ -133,6 +133,7 @@ function addDropdown(
     };
 }
 
+// Add a drop down that determines how which crew will this kaplay obj be
 const kaplayObj = add([
     sprite("bean"),
     pos(600, 100),
