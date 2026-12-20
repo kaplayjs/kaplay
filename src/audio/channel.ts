@@ -113,7 +113,7 @@ export type AudioChannel = {
      * @param name The name of the new channel. It will use the format "parent/child". Also "grandparent/parent/child"
      * @param opt Options for channel
      */
-    createChannel(name: string, opt: AudioChannelOpt): AudioChannel;
+    createChannel(name: string, opt?: AudioChannelOpt): AudioChannel;
     /**
      * Get a sub-channel inside of this one..
      * @param name The path of the channel. It will use the format "parent/child". Also "grandparent/parent/child"
@@ -163,7 +163,7 @@ export type AudioChannelOpt = {
 // makes sure the name is not a path
 const validateName = (n: string) => {
     if (!n || n.includes("/")) {
-        throw new Error(`Invalid audio channel name "${n}"`);
+        throw new Error(`Audio channel: Invalid audio channel name "${n}"`);
     }
 };
 
@@ -176,11 +176,15 @@ function collectTree(child: AudioChannel, out: AudioChannel[] = []) {
 
 // assigns the parent of a child
 function assignParent(child: AudioChannel, parent: AudioChannel) {
-    if (child === parent) throw new Error("A channel can't be its own parent");
+    if (child === parent) {
+        throw new Error("Audio channel: A channel can't be its own parent");
+    }
 
     // reject cycles: walk up from the new parent
     for (let p: AudioChannel | undefined = parent; p; p = p.parent) {
-        if (p === child) throw new Error("Cycle in audio channel hierarchy");
+        if (p === child) {
+            throw new Error("Audio channel: Cycle in audio channel hierarchy");
+        }
     }
 
     // @ts-ignore
@@ -317,7 +321,9 @@ export function createChannel(
                 : v;
 
             if (registry.has(newPath)) {
-                throw new Error(`Audio channel "${newPath}" already exists`);
+                throw new Error(
+                    `Audio channel: Audio channel "${newPath}" already exists`,
+                );
             }
 
             const tree = collectTree(channel);
@@ -505,17 +511,17 @@ export function createChannel(
             channel.clearAll();
             gainNode.disconnect();
             children.forEach((child) => child.destroy()); // propagates to grand children
-            _k.app.state.audioChannels.delete(channel.name);
+            _k.app.state.audioChannels.delete(channel.path);
         },
     } as AudioChannel;
 
     // change the name
     if (opt.parent) assignParent(channel, opt.parent);
 
-    // check if that name already exists
-    if (_k.app.state.audioChannels.has(channel.name)) {
+    // check if that path already exists
+    if (_k.app.state.audioChannels.has(channel.path)) {
         throw new Error(
-            `Audio channel: ${channel.name} already exists. Destroy it or use a different name.`,
+            `Audio channel: ${channel.path} already exists. Destroy it or use a different name.`,
         );
     }
 
