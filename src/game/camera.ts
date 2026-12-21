@@ -56,9 +56,14 @@ export function flash(
 export function shake(intensity: number | Vec2 = 12, duration?: number) {
     if (duration === 0) return;
 
-    _k.game.cam.shake += typeof intensity == "number"
+    const magnitude = typeof intensity === "number"
         ? intensity
         : intensity.len();
+    if (magnitude === 0) {
+        console.warn("shake() with zero intensity is a no-op");
+        return;
+    }
+    _k.game.cam.shake += magnitude;
 
     // shake visually "ends" when the intensity reaches 0.1 so we calculate the required alpha to get there in the requested duration
     // and the alpha used is 5*dt*speed (see gfx/draw/drawFrame.ts)
