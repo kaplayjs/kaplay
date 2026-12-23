@@ -60,7 +60,7 @@ export function shake(intensity: number | Vec2 = 12, duration?: number) {
         ? intensity
         : intensity.len();
     if (magnitude === 0) {
-        console.warn("shake() with zero intensity is a no-op");
+        console.warn("shake(0) is ignored");
         return;
     }
     _k.game.cam.shake += magnitude;
