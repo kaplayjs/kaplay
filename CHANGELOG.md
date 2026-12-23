@@ -48,6 +48,10 @@ So your change should look like:
 
 - Added `AgentCompOpt.turnCost` option to pathfinding logic, allowing you to specify a penalty for direction changes when calculating paths (#989) - @rodeyseijkens
 
+### Fixed
+
+- Fixed calling `shake` with a zero intensity causing a divide-by-zero and wiping the screen (#1231) - @dragoncoder047
+
 ### Examples
 
 - Added a new `pathfinding` example! (#989) - @rodeyseijkens
