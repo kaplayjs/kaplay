@@ -1,4 +1,4 @@
-Output install.gif
+Output assets/install.gif
 
 Set FontFamily "Happy Font"
 Set FontSize 16
