@@ -64,6 +64,8 @@ So your change should look like:
 - Changed `onHide()` and `onShow()` to handle changes in the `GameObjRaw.hidden` property, previous behaviour was moved to `onTabHide()` and `onTabShow()` (#1041) - @dragoncoder047
 - Changed `new RNG()` and `setRNG()` to use config object `RNGConfig` instead of the string/custom rng parameter (#1097) - @Stanko
 - Removed `KAPLAYOpt.debugKey`, use `KAPLAYOpt.debugButtons` now instead (#1136) - @amyspark-ng
+- Renamed `play()` to `playSound()` (#1215) - @amyspark-ng
+- Made it so `playSound()` (previously `play()`) now only plays audio loaded by `loadSound()` (#1215) - @amyspark-ng
 
 ### Added
 
@@ -102,6 +104,10 @@ So your change should look like:
       return myComp(Vec2.deserialize(data.p))
   });
   ```
+- Added `MusicPlay.preservesPitch` (#1215) - @amyspark-ng
+- Added `playMusic()` for exclusively playing audio loaded by `loadMusic()` (#1215) - @amyspark-ng
+- Added `createChannel()` for creating `AudioChannel`s. A wait to group multiple audios together (#1215) - @amyspark-ng
+- Added `getAudioChannel() to get an existing channel` (#1215) - @amyspark-ng
 
 ### Changed
 
@@ -160,6 +166,7 @@ So your change should look like:
 - Fixed `text()` component always getting serialized with fixed width (#1179) - @imaginarny
 - Fixed behavior when `AreaComp.cursor` used, cursor would only change on `AreaComp.onHover`, but wouldn't change back on `AreaComp.onHoverEnd` (#1216) - @amyspark-ng, @imaginarny
 - Fixed `sat()` resolving a collision along the wrong axis when one shape's projection contains the other's, e.g. a small body sinking into a wide platform was pushed out sideways instead of up (#1194) - @trackoor, @mflerackers
+- Fixed `AudioPlay.time()` ignoring `speed`, `detune` and the `seek` option (#729) - @vtxe02023274
 
 ## [4000.0.0-alpha.27.1] - 2026-05-12
 
