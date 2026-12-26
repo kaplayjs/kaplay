@@ -12,6 +12,8 @@ import { fillFactory } from "../ecs/components/draw/fill";
 import { maskFactory } from "../ecs/components/draw/mask";
 import { opacityFactory } from "../ecs/components/draw/opacity";
 import { outlineFactory } from "../ecs/components/draw/outline";
+import { particlesFactory } from "../ecs/components/draw/particles";
+import { polygonFactory } from "../ecs/components/draw/polygon";
 import { rectFactory } from "../ecs/components/draw/rect";
 import { shaderFactory } from "../ecs/components/draw/shader";
 import { spriteFactory } from "../ecs/components/draw/sprite";
@@ -163,9 +165,10 @@ export const createEngine = (gopt: KAPLAYOpt) => {
     registerPrefabFactory("mask", maskFactory);
     registerPrefabFactory("opacity", opacityFactory);
     registerPrefabFactory("outline", outlineFactory);
-    // `particles()` missing (has Texture ref)
+    registerPrefabFactory("particles", particlesFactory);
     // `picture()` missing (has Picture ref)
     // `polygon()` missing (has Texture ref)
+    registerPrefabFactory("polygon", polygonFactory);
     registerPrefabFactory("rect", rectFactory);
     registerPrefabFactory("shader", shaderFactory); // partial support (no uniform)
     registerPrefabFactory("sprite", spriteFactory);

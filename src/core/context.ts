@@ -25,7 +25,14 @@ import {
 import { getFont, loadFont } from "../assets/font";
 import { getShader, loadShader, loadShaderURL } from "../assets/shader";
 import { getSound, loadMusic, loadSound, SoundData } from "../assets/sound";
-import { getSprite, loadBean, loadSprite, SpriteData } from "../assets/sprite";
+import {
+    getSprite,
+    getSpriteQuad,
+    getSpriteTexture,
+    loadBean,
+    loadSprite,
+    SpriteData,
+} from "../assets/sprite";
 import { loadSpriteAtlas } from "../assets/spriteAtlas";
 import { rootURL } from "../assets/utils";
 import { burp } from "../audio/burp";
@@ -312,6 +319,8 @@ export const createContext = (
         getFont,
         getBitmapFont,
         getSprite,
+        getSpriteTexture,
+        getSpriteQuad,
         getShader,
         getAsset,
         Asset,
