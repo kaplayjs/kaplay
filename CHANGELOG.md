@@ -50,6 +50,7 @@ So your change should look like:
 
 ### Fixed
 
+- Fixed `onHeal()` receiving a negative amount - @hyunseo1290j-commits
 - Fixed calling `shake` with a zero intensity causing a divide-by-zero and wiping the screen (#1231) - @dragoncoder047
 
 ### Examples

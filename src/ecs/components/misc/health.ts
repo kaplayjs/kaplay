@@ -78,7 +78,7 @@ export function health(
                 (this as unknown as GameObj).trigger("hurt", origHP - hp);
             }
             else if (hp > origHP) {
-                (this as unknown as GameObj).trigger("heal", origHP - hp);
+                (this as unknown as GameObj).trigger("heal", hp - origHP);
             }
             if (hp <= 0 && origHP > 0) {
                 (this as unknown as GameObj).trigger("death");
