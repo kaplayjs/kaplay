@@ -1,4 +1,4 @@
-import { Asset, type BitmapFontData, FontData, resolveFont } from "../assets";
+import { Asset, FontData, resolveFont } from "../assets";
 import {
     DEF_FONT_FILTER,
     DEF_TEXT_CACHE_SIZE,
@@ -20,15 +20,6 @@ import {
 } from "./draw";
 import { Texture } from "./gfx";
 import { center } from "./stack";
-
-type FontAtlas = {
-    font: BitmapFontData;
-    cursor: Vec2;
-    maxHeight: number;
-    outline: Outline | null;
-};
-
-const fontAtlases: Record<string, FontAtlas> = {};
 
 function applyCharTransform(fchar: FormattedChar, tr: CharTransform) {
     if (tr.override) {
@@ -156,25 +147,26 @@ export function formatText(opt: DrawTextOpt): FormattedText {
             };
 
         // TODO: customizable font tex filter
-        const atlas: FontAtlas = fontAtlases[fontName] ?? {
-            font: {
-                tex: new Texture(
-                    _k.gfx.ggl,
-                    FONT_ATLAS_WIDTH,
-                    FONT_ATLAS_HEIGHT,
-                    {
-                        filter: opts.filter,
-                    },
-                ),
-                map: {},
-                size: DEF_TEXT_CACHE_SIZE,
-            },
-            cursor: new Vec2(0),
-            maxHeight: 0,
-            outline: opts.outline,
-        };
-
-        if (!fontAtlases[fontName]) {
+        const fontAtlases = _k.gfx.fontAtlases;
+        let atlas = fontAtlases[fontName];
+        if (!atlas) {
+            atlas = {
+                font: {
+                    tex: new Texture(
+                        _k.gfx.ggl,
+                        FONT_ATLAS_WIDTH,
+                        FONT_ATLAS_HEIGHT,
+                        {
+                            filter: opts.filter,
+                        },
+                    ),
+                    map: {},
+                    size: DEF_TEXT_CACHE_SIZE,
+                },
+                cursor: new Vec2(0),
+                maxHeight: 0,
+                outline: opts.outline,
+            };
             fontAtlases[fontName] = atlas;
         }
 

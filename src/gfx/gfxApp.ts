@@ -1,3 +1,4 @@
+import type { BitmapFontData } from "../assets/bitmapFont";
 import { makeShader, type Uniform } from "../assets/shader";
 import {
     DEF_FRAG,
@@ -8,8 +9,15 @@ import {
 } from "../constants";
 import { BatchRenderer, FrameBuffer, type GfxCtx, Texture } from "../gfx";
 import { type Color, rgb } from "../math/color";
-import { Mat4 } from "../math/math";
-import type { KAPLAYOpt } from "../types";
+import { Mat4, type Vec2 } from "../math/math";
+import type { KAPLAYOpt, Outline } from "../types";
+
+type FontAtlas = {
+    font: BitmapFontData;
+    cursor: Vec2;
+    maxHeight: number;
+    outline: Outline | null;
+};
 
 export type AppGfxCtx = ReturnType<typeof initAppGfx>;
 
@@ -107,6 +115,8 @@ export const initAppGfx = (gopt: KAPLAYOpt, ggl: GfxCtx) => {
     return {
         // how many draw calls we're doing last frame, this is the number we give to users
         lastDrawCalls: 0,
+        // Font textures belong to this WebGL context, not the module.
+        fontAtlases: {} as Record<string, FontAtlas>,
         ggl,
 
         // gfx states
