@@ -200,7 +200,10 @@ class AnimateChannel {
         // Check how many loops we've made
         let p = t / this.duration;
         if (this.loops !== 0 && p >= this.loops) {
-            return [maxIndex, 0, true];
+            // the direction of the last loop decides which end it stops on
+            const backwards = this.direction == "reverse"
+                || (this.direction == "ping-pong" && !(this.loops & 1));
+            return [backwards ? 0 : maxIndex, 0, true];
         }
         // Split looped and actual time
         const m = Math.trunc(p);
