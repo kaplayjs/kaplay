@@ -78,10 +78,16 @@ class ChordedButtonDetector<T extends string = string> {
         // clear out old binding
         const modsToClear = new Set<T>();
         for (let { check, btns } of this.committers.values()) {
-            btns.get(button)?.forEach(b =>
-                check.delete(b) && modsToClear.add(b)
-            );
+            const old = btns.get(button);
+            if (!old) continue;
             btns.delete(button);
+            // another button on this key may use the same modifier
+            for (const m of old) {
+                if (![...btns.values()].some(mods => mods.includes(m))) {
+                    check.delete(m);
+                    modsToClear.add(m);
+                }
+            }
         }
         // install new one
         for (let b of bindings) {
@@ -106,8 +112,12 @@ class ChordedButtonDetector<T extends string = string> {
                 e.btns.set(button, mods);
             }
         }
-        // cleanup
-        modsToClear.forEach(m => this.mods.delete(m));
+        // cleanup, keeping the modifiers that chords on other keys use
+        modsToClear.forEach(m => {
+            if (![...this.committers.values()].some(c => c.check.has(m))) {
+                this.mods.delete(m);
+            }
+        });
     }
     handleDown(key: T): (string | symbol)[] {
         if (this.mods.has(key)) {
