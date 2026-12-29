@@ -707,6 +707,7 @@ export function animate(gopts: AnimateCompOpt = {}): AnimateComp {
             }
         },
         update(this: GameObj<AnimateComp>) {
+            if (this.animation.paused) return;
             t += _k.app.dt();
             if (currentAnim || (currentAnim = this.animation.get(""))) {
                 // debug.log(`playing ${currentAnim.name}`)
