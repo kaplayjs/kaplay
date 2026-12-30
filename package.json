@@ -69,6 +69,7 @@
     "fmt:commit": "dprint fmt && git diff --quiet --cached && echo \"No changes\" || (git add . && git commit -m \"style: fmt\")",
     "generate:index": "node scripts/generateIndex.js",
     "generate:dts": "dts-bundle-generator -o dist/doc.d.ts src/index.ts",
+    "generate:tape": "vhs assets/install.tape",
     "test": "npm exec playwright test",
     "test:setup": "npm exec playwright install",
     "prepare": "npm run build"
