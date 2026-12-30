@@ -62,17 +62,27 @@ export async function build(fast = false) {
     }
     return Promise.all(
         [{
-            formats: fmts("kaplay"),
-            sourceMap: true,
+            formats: kaplayBuilds,
+            options: { sourcemap: true },
         }, {
             formats: [kaboomBuild],
-            sourceMap: false,
-        }].flat().map(({ formats, sourceMap }) => {
+            options: { sourcemap: false },
+        }, {
+            formats: fmts("kaplay.debug"),
+            options: {
+                sourcemap: true,
+                minify: false,
+                keepNames: true,
+                minifyIdentifiers: false,
+                minifySyntax: false,
+                minifyWhitespace: false,
+            },
+        }].flatMap(({ formats, options }) => {
             return formats.map((fmt) => {
                 return esbuild.build({
                     ...config,
                     ...fmt,
-                    sourcemap: sourceMap,
+                    ...options,
                 }).then(() => console.log(`-> ${fmt.outfile}`));
             });
         }),

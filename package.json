@@ -31,10 +31,23 @@
         "default": "./dist/kaplay.cjs"
       }
     },
+    "./debug": {
+      "import": {
+        "types": "./dist/doc.d.ts",
+        "default": "./dist/kaplay.debug.mjs"
+      },
+      "require": {
+        "types": "./dist/doc.d.ts",
+        "default": "./dist/kaplay.debug.cjs"
+      }
+    },
     "./global": "./dist/declaration/global.js"
   },
   "typesVersions": {
     "*": {
+      "debug": [
+        "./dist/doc.d.ts"
+      ],
       "global": [
         "./dist/declaration/global.d.ts"
       ]

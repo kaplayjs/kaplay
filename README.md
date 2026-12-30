@@ -120,6 +120,20 @@ Include via CDN:
 <script src="https://unpkg.com/kaplay@3001.0.12/dist/kaplay.js"></script>
 ```
 
+### Debug builds
+
+When debugging a game, you can opt in to the unminified build with readable
+function names and source maps:
+
+```js
+import kaplay from "kaplay/debug";
+```
+
+For browser script tags, use `dist/kaplay.debug.js` from the installed
+package. CommonJS users can use `require("kaplay/debug").default`.
+The default release builds remain minified; use the debug build when you need
+to inspect the engine.
+
 ### 📜 TypeScript Global Types
 
 If you're using **TypeScript**, you used `create-kaplay` or installed with a
