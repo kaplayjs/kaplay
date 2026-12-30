@@ -58,6 +58,12 @@ export function go(name: string, ...args: unknown[]) {
             transform: new Mat23(),
         };
 
+        // clear watches that don't have stay
+        // has to be before the actual scene changes or else this will run after
+        // the new watches from the scene are added
+        // @ts-ignore
+        _k.debug._clearSceneWatches();
+
         _k.game.currentSceneArgs = args;
         _k.game.scenes[name](...args);
     });

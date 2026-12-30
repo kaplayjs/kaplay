@@ -19,6 +19,7 @@ import type {
     CharTransformFunc,
     DrawTextOpt,
     TextAlign,
+    TextStyles,
 } from "../../../gfx/draw/drawText";
 import { formatText, transformFormattedText } from "../../../gfx/formatText";
 import { Color } from "../../../math/color";
@@ -116,7 +117,7 @@ export interface TextComp extends Comp {
      *
      * @since v2000.2
      */
-    textStyles: Record<string, CharTransform | CharTransformFunc>;
+    textStyles: TextStyles;
     /**
      * @since v3000.0
      */
@@ -197,7 +198,7 @@ export interface TextCompOpt {
      *
      * @since v2000.2
      */
-    styles?: Record<string, CharTransform | CharTransformFunc>;
+    styles?: TextStyles;
     /**
      * If true, any (whitespace) indent on the first line of the paragraph
      * will be copied to all of the lines for those parts that text-wrap.

@@ -32,3 +32,10 @@ export type MergeObj<T> = Expand<UnionToIntersection<Defined<T>>>;
 export type TupleWithoutFirst<T extends any[]> = T extends [infer R, ...infer E]
     ? E
     : never;
+
+/**
+ * Gets all the non-callable keys of an object.
+ */
+export type NonCallableKeys<T> = {
+    [K in keyof T]: T[K] extends (...args: any[]) => any ? never : K;
+}[keyof T];
