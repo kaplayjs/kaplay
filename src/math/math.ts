@@ -101,6 +101,18 @@ export function vec3(...args: Vec3Args): Vec3 {
 }
 
 /**
+ * A serialized quad.
+ *
+ * @group Math
+ */
+export interface SerializedQuad {
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+}
+
+/**
  * @group Math
  * @subgroup Advanced
  */
@@ -139,6 +151,12 @@ export class Quad {
     }
     toString(): string {
         return `quad(${this.x}, ${this.y}, ${this.w}, ${this.h})`;
+    }
+    serialize(): SerializedQuad {
+        return { x: this.x, y: this.y, w: this.w, h: this.h };
+    }
+    static deserialize(data: SerializedQuad): Quad {
+        return new Quad(data.x, data.y, data.w, data.h);
     }
 }
 

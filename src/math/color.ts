@@ -272,11 +272,11 @@ export class Color {
         return [this.r, this.g, this.b];
     }
 
-    serialize(): { r: number; g: number; b: number } {
+    serialize(): SerializedColor {
         return { r: this.r, g: this.g, b: this.b };
     }
 
-    static deserialize(data: { r: number; g: number; b: number }): Color {
+    static deserialize(data: SerializedColor): Color {
         return new Color(data.r, data.g, data.b);
     }
 }
